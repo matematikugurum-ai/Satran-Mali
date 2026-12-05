@@ -1,5 +1,5 @@
 /* =========================================================================
- * state.js — Arena Chess merkezi durum (single source of truth)
+ * state.js — Shahrune merkezi durum (single source of truth)
  *
  * İki ayrı katman vardır ve birbirine asla karışmaz:
  *   1) profile  : Kalıcı oyuncu verisi (altın, iksir, ilerleme, yükseltmeler).
@@ -16,8 +16,10 @@
   'use strict';
   const AC = (window.AC = window.AC || {});
 
-  const STORAGE_KEY = 'arenaChess.profile.v1';
-  const APP_SIGNATURE = 'arena-chess';
+  const STORAGE_KEY = 'shahrune.profile.v1';
+  const LEGACY_STORAGE_KEYS = ['arenaChess.profile.v1']; // eski ad: mevcut ilerleme kaybolmasın
+  const APP_SIGNATURE = 'shahrune';
+  const LEGACY_SIGNATURES = ['arena-chess']; // eski yedekler yüklenebilsin
   const SCHEMA_VERSION = 1;
 
   const ABILITY_IDS = ['double', 'seal', 'shield', 'rebirth', 'prophecy'];
@@ -119,7 +121,8 @@
     /* ---- kalıcılık ---- */
     load() {
       try {
-        const txt = localStorage.getItem(STORAGE_KEY);
+        let txt = localStorage.getItem(STORAGE_KEY);
+        for (const k of LEGACY_STORAGE_KEYS) if (!txt) txt = localStorage.getItem(k);
         if (!txt) return;
         const obj = JSON.parse(txt);
         this.profile = sanitizeProfile(obj).profile;
@@ -160,7 +163,7 @@
       }
       try {
         if (!isObj(data)) throw new Error('Kök öğe nesne değil.');
-        if (data.app !== APP_SIGNATURE) throw new Error('Bu dosya bir Arena Chess yedeği değil.');
+        if (data.app !== APP_SIGNATURE && !LEGACY_SIGNATURES.includes(data.app)) throw new Error('Bu dosya bir Shahrune yedeği değil.');
         if (typeof data.version !== 'number' || data.version > SCHEMA_VERSION) throw new Error('Desteklenmeyen yedek sürümü.');
         if (!isObj(data.profile)) throw new Error('Yedekte profil verisi yok.');
         const { profile, warnings } = sanitizeProfile(data.profile);

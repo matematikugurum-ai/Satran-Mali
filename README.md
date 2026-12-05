@@ -1,4 +1,4 @@
-# Arena Chess — 3D Fantastik Savaş Satrancı
+# Shahrune — 3D Fantastik Savaş Satrancı
 
 Üyelik gerektirmeyen, tamamen tarayıcıda çalışan 3D satranç. İlerleme `localStorage`'da tutulur, **Yedekle / Yükle** ile `.json` olarak taşınır.
 

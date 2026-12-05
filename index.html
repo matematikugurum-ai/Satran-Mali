@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Arena Chess — 3D Fantastik Savaş Satrancı</title>
+  <meta name="description" content="Üyeliksiz, tarayıcıda çalışan 3D fantastik savaş satrancı. Klasik, Bulmaca ve Arena Seferi modları." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ============================ HUD ============================ -->
+  <header id="hud">
+    <button class="brand" id="btnHome" aria-label="Ana menü">
+      <span class="brand-mark">♞</span><span class="brand-text">Arena Chess</span>
+    </button>
+    <div id="modeChip" class="chip">Ana Menü</div>
+    <div class="hud-right">
+      <span class="res" title="İksir — Arena yeteneklerinde harcanır"><span aria-hidden="true">🧪</span><b id="potions">0</b></span>
+      <span class="res" title="Altın — Kahraman ve yükseltmeler"><span aria-hidden="true">🪙</span><b id="gold">0</b></span>
+      <button id="btnSound" class="icon-btn" aria-label="Sesi aç/kapat" title="Ses">🔊</button>
+      <button id="btnBackup" class="btn ghost sm" title="İlerlemeyi .json olarak indir">⬇ <span class="hide-sm">Yedekle</span></button>
+      <button id="btnRestore" class="btn ghost sm" title=".json yedeğini yükle">⬆ <span class="hide-sm">Yükle</span></button>
+      <input type="file" id="fileInput" accept=".json,application/json" hidden />
+    </div>
+  </header>
+
+  <main>
+    <!-- ========================= ANA MENÜ ======================== -->
+    <section id="screen-home" class="screen active" aria-label="Ana menü">
+      <div class="home-wrap">
+        <h1 class="title">Arena Chess</h1>
+        <p class="subtitle">Savaşçı taşlar, büyülü arenalar, adil kurallar.</p>
+        <div class="mode-grid">
+          <article class="mode-card" data-mode="classic">
+            <div class="mode-icon">♔</div>
+            <h2>Klasik</h2>
+            <p>Saf satranç. Yetenek yok, iksir harcanmaz.</p>
+            <div class="seg" role="radiogroup" aria-label="Zorluk">
+              <button class="seg-btn" data-diff="1">Kolay</button>
+              <button class="seg-btn active" data-diff="2">Orta</button>
+              <button class="seg-btn" data-diff="3">Zor</button>
+            </div>
+            <button class="btn primary" id="btnClassic">Oyna</button>
+          </article>
+          <article class="mode-card" data-mode="puzzle">
+            <div class="mode-icon">🧩</div>
+            <h2>Bulmaca</h2>
+            <p>Kolaydan zora mat bulmacaları. Çözdükçe Altın ve İksir kazan.</p>
+            <div class="mode-meta" id="puzzleProgress">0 / 0</div>
+            <button class="btn primary" id="btnPuzzles">Bulmacalar</button>
+          </article>
+          <article class="mode-card featured" data-mode="arena">
+            <div class="mode-icon">⚔️</div>
+            <h2>Arena Seferi</h2>
+            <p>5 bölge, 15 savaş. Özel yetenekler yalnızca burada.</p>
+            <div class="mode-meta" id="campaignProgress">Aşama 1-1</div>
+            <button class="btn primary" id="btnMap">Haritaya Git</button>
+          </article>
+        </div>
+        <p class="stats" id="statsLine"></p>
+      </div>
+    </section>
+
+    <!-- ========================== HARİTA ========================== -->
+    <section id="screen-map" class="screen" aria-label="Dünya haritası">
+      <div class="map-toolbar">
+        <button class="btn ghost" data-go="home">← Menü</button>
+        <div class="map-actions">
+          <button class="btn" id="btnHeroes">🛡 Heroes</button>
+          <button class="btn" id="btnUpgrade">⬆ Upgrade</button>
+          <button class="btn" id="btnGallery">🧩 Gallery / Puzzles</button>
+        </div>
+      </div>
+      <div id="worldMap" class="world-map"></div>
+      <p class="map-hint">Açık bir aşamaya dokun. Her bölge arenanın zeminini, ışığını ve atmosferini değiştirir.</p>
+    </section>
+
+    <!-- =========================== OYUN =========================== -->
+    <section id="screen-game" class="screen" aria-label="Oyun">
+      <div id="stage3d" class="stage3d">
+        <div id="glError" class="gl-error hidden">WebGL başlatılamadı. Lütfen güncel bir tarayıcı kullanın.</div>
+      </div>
+      <aside id="panel" class="panel">
+        <div class="panel-head">
+          <h2 id="gameTitle">Maç</h2>
+          <div id="gameStatus" class="status">—</div>
+        </div>
+
+        <div id="abilityBar" class="ability-bar hidden" aria-label="Yetenekler"></div>
+        <div id="picker" class="picker hidden"></div>
+
+        <div id="puzzleBar" class="puzzle-bar hidden">
+          <div id="puzzleInfo" class="puzzle-info"></div>
+          <div class="row">
+            <button class="btn sm" id="btnHint">💡 İpucu</button>
+            <button class="btn sm" id="btnRetry">↺ Baştan</button>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <h3>Alınan Taşlar</h3>
+          <div id="captured" class="captured"></div>
+        </div>
+        <div class="panel-block grow">
+          <h3>Hamleler</h3>
+          <ol id="moveList" class="move-list"></ol>
+        </div>
+        <div class="row panel-actions">
+          <button class="btn sm ghost" id="btnCam" title="Kamerayı sıfırla">🎥 Kamera</button>
+          <button class="btn sm danger" id="btnLeave">Çık</button>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <!-- ========================== MODAL ============================= -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button class="modal-close" id="modalClose" aria-label="Kapat">✕</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Kütüphaneler (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+  <!-- Uygulama -->
+  <script src="state.js"></script>
+  <script src="chessEngine.js"></script>
+  <script src="abilities.js"></script>
+  <script src="worldMap.js"></script>
+  <script src="puzzles.js"></script>
+  <script src="scene3D.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

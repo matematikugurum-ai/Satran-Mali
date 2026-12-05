@@ -1,0 +1,752 @@
+/* =========================================================================
+ * app.js — Arayüz, ses (Web Audio), maç akışı ve yetenek kontrolü
+ * ========================================================================= */
+(function () {
+  'use strict';
+  const AC = window.AC;
+  const { State, Engine, Abilities, WorldMap, Puzzles } = AC;
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const GLYPH = { w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' }, b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' } };
+  const NAMES = { k: 'Şah', q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At', p: 'Piyon' };
+
+  /* =========================== Ses (Web Audio) ========================== */
+  const Audio = {
+    ctx: null,
+    ensure() {
+      if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; this.ctx = new C(); }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return this.ctx;
+    },
+    tone(f, dur, type = 'sine', vol = 0.12, to = null, delay = 0) {
+      const c = this.ctx, t = c.currentTime + delay;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(c.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    },
+    noise(dur, vol = 0.2, freq = 1200, type = 'lowpass', delay = 0) {
+      const c = this.ctx, t = c.currentTime + delay;
+      const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const s = c.createBufferSource(); s.buffer = buf;
+      const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+      const g = c.createGain(); g.gain.value = vol;
+      s.connect(f).connect(g).connect(c.destination);
+      s.start(t);
+    },
+    play(name) {
+      if (!State.profile.settings.sound) return;
+      if (!this.ensure()) return;
+      switch (name) {
+        case 'click': this.tone(700, 0.05, 'square', 0.04); break;
+        case 'select': this.tone(520, 0.08, 'triangle', 0.08, 660); break;
+        case 'move': this.tone(200, 0.12, 'triangle', 0.12, 150); this.noise(0.06, 0.08, 700); break;
+        case 'hit': this.noise(0.08, 0.25, 3000, 'highpass'); this.tone(160, 0.1, 'sawtooth', 0.08, 90); break;
+        case 'capture': this.noise(0.4, 0.35, 700); this.tone(110, 0.35, 'sine', 0.2, 40); break;
+        case 'shield': [1300, 1700, 2200].forEach((f, i) => this.tone(f, 0.25, 'sine', 0.07, f * 0.6, i * 0.04)); this.noise(0.3, 0.15, 4000, 'highpass'); break;
+        case 'ability': [523, 659, 784].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.09, null, i * 0.07)); break;
+        case 'seal': this.tone(320, 0.4, 'square', 0.05, 140); this.tone(480, 0.3, 'sine', 0.06, 200, 0.05); break;
+        case 'spawn': this.tone(200, 0.6, 'sawtooth', 0.05, 820); this.noise(0.5, 0.1, 1500); break;
+        case 'check': this.tone(880, 0.12, 'square', 0.06); this.tone(660, 0.18, 'square', 0.06, null, 0.12); break;
+        case 'win': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.11, null, i * 0.13)); break;
+        case 'lose': [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.4, 'sine', 0.1, null, i * 0.16)); break;
+        case 'error': this.tone(150, 0.16, 'square', 0.06); break;
+        case 'coin': this.tone(1046, 0.08, 'square', 0.05); this.tone(1568, 0.16, 'square', 0.05, null, 0.07); break;
+      }
+    },
+  };
+  AC.Audio = Audio;
+
+  /* ============================== UI yardımcıları ======================= */
+  let toastTimer = null;
+  function toast(msg, kind = '') {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.className = 'toast show ' + kind;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.className = 'toast'), 2600);
+  }
+  function openModal(html, onMount) {
+    $('#modalBody').innerHTML = html;
+    $('#modal').classList.remove('hidden');
+    if (onMount) onMount($('#modalBody'));
+  }
+  function closeModal() { $('#modal').classList.add('hidden'); }
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function showScreen(name) {
+    $$('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
+    State.setSession({ screen: name }, 'screen');
+    if (name === 'map') WorldMap.render($('#worldMap'), (st) => { Audio.play('click'); startArena(st.index); });
+    if (name === 'game') requestAnimationFrame(() => AC.Scene.resize());
+  }
+
+  /* ================================ HUD ================================== */
+  let lastRes = { gold: null, potions: null };
+  function renderHUD() {
+    const p = State.profile;
+    for (const k of ['gold', 'potions']) {
+      const el = $('#' + k);
+      if (lastRes[k] !== null && lastRes[k] !== p[k]) { el.parentElement.classList.remove('bump'); void el.offsetWidth; el.parentElement.classList.add('bump'); }
+      el.textContent = p[k];
+      lastRes[k] = p[k];
+    }
+    $('#btnSound').textContent = p.settings.sound ? '🔊' : '🔇';
+    const s = State.session;
+    let chip = 'Ana Menü';
+    if (s.screen === 'map') chip = 'Arena Seferi · Harita';
+    else if (s.screen === 'game') {
+      if (s.mode === 'classic') chip = 'Klasik · ' + ['', 'Kolay', 'Orta', 'Zor'][s.difficulty];
+      else if (s.mode === 'puzzle') { const pz = Puzzles.byId(s.puzzleId); chip = 'Bulmaca · ' + (pz ? pz.title : ''); }
+      else if (s.mode === 'arena') { const st = WorldMap.stage(s.stageIndex); chip = `Arena · ${st.region.name} ${st.label}`; }
+    }
+    $('#modeChip').textContent = chip;
+    const solved = Object.keys(p.puzzles.solved).length;
+    $('#puzzleProgress').textContent = `${solved} / ${Puzzles.LIST.length} çözüldü`;
+    const st = WorldMap.stage(p.campaign.unlocked);
+    $('#campaignProgress').textContent = `Sıradaki: ${st.region.name} ${st.label}`;
+    $('#statsLine').textContent = `Galibiyet ${p.stats.wins} · Mağlubiyet ${p.stats.losses} · Beraberlik ${p.stats.draws}`;
+  }
+
+  /* ============================ Maç durumu =============================== */
+  const G = {
+    mode: null, over: false, busy: false, selected: null, legal: [],
+    M: null,        // yetenek durumu (yalnız arena)
+    run: null,      // bulmaca oturumu
+    captured: { w: [], b: [] },
+    ai: { depth: 2, noise: 30 },
+    puzzleSnap: null,
+  };
+  const playerColor = 'w';
+  const aiColor = 'b';
+  const isArena = () => G.mode === 'arena';
+
+  function playerFilter() { return isArena() ? Abilities.playerFilter(G.M) : null; }
+
+  function beginMatch({ mode, fen, theme, sub = 0, title, ai }) {
+    G.mode = mode; G.over = false; G.busy = false; G.selected = null; G.legal = [];
+    G.M = mode === 'arena' ? Abilities.createMatchState() : null;
+    G.captured = G.M ? G.M.captured : { w: [], b: [] };
+    G.ai = ai || G.ai;
+    Engine.newGame(fen);
+    showScreen('game');
+    const S = AC.Scene;
+    S.setHeroes(State.profile.heroes.active);
+    S.setTheme(theme, sub);
+    S.resetFx();
+    S.resetCamera();
+    S.setupPieces(Engine.pieces());
+    $('#gameTitle').textContent = title;
+    $('#abilityBar').classList.toggle('hidden', mode !== 'arena');
+    $('#puzzleBar').classList.toggle('hidden', mode !== 'puzzle');
+    $('#picker').classList.add('hidden');
+    renderHUD();
+    startPlayerTurn(true);
+  }
+
+  function startClassic(diff) {
+    State.setSession({ mode: 'classic', difficulty: diff, stageIndex: null, puzzleId: null });
+    const ai = { 1: { depth: 1, noise: 120 }, 2: { depth: 2, noise: 25 }, 3: { depth: 3, noise: 0 } }[diff];
+    beginMatch({ mode: 'classic', theme: 'classic', title: 'Klasik Maç', ai });
+  }
+  function startArena(index) {
+    const st = WorldMap.stage(index);
+    State.setSession({ mode: 'arena', stageIndex: index, puzzleId: null });
+    beginMatch({ mode: 'arena', theme: st.region.id, sub: st.sub, title: `${st.title} — ${st.region.enemy}`, ai: { depth: st.depth, noise: st.noise } });
+    toast(`${st.region.name}: ${st.region.tr}. Yetenekler aktif!`);
+  }
+  function startPuzzle(id) {
+    const pz = Puzzles.byId(id);
+    State.setSession({ mode: 'puzzle', puzzleId: id, stageIndex: null });
+    G.run = Puzzles.createRun(pz);
+    beginMatch({ mode: 'puzzle', fen: pz.fen, theme: 'gallery', title: `${pz.tier}: ${pz.title}` });
+    G.puzzleSnap = Engine.snapshot();
+    updatePuzzleInfo();
+  }
+
+  /* ============================== Panel ================================== */
+  function setStatus(txt, cls = '') { const s = $('#gameStatus'); s.textContent = txt; s.className = 'status ' + cls; }
+
+  function renderMoves() {
+    const m = State.session.match;
+    const ol = $('#moveList');
+    if (!m) { ol.innerHTML = ''; return; }
+    let html = '';
+    for (let i = 0; i < m.san.length; i += 2) html += `<li>${esc(m.san[i])}${m.san[i + 1] ? ' &nbsp;' + esc(m.san[i + 1]) : ''}</li>`;
+    ol.innerHTML = html;
+    ol.scrollTop = ol.scrollHeight;
+  }
+  function renderCaptured() {
+    const line = (c) => G.captured[c].map((p) => GLYPH[c][p.type]).join('');
+    $('#captured').innerHTML = `<span title="Senin kayıpların">${line('w') || '—'}</span><span title="Rakibin kayıpları">${line('b') || '—'}</span>`;
+  }
+
+  function renderAbilities() {
+    if (!isArena()) return;
+    const M = G.M;
+    const ctx = abilityCtx();
+    const bar = $('#abilityBar');
+    bar.innerHTML = '';
+    for (const id of State.ABILITY_IDS) {
+      const c = Abilities.config(id);
+      const chk = Abilities.canUse(M, id, ctx);
+      const active = M.targeting === id;
+      const b = document.createElement('button');
+      b.className = 'ab' + (active ? ' active' : '');
+      b.disabled = !active && !chk.ok;
+      b.title = `${c.name}: ${c.desc}\nHak: ${M.uses[id]}/${c.uses} · Bekleme: ${c.cooldown || 'yok'} · Bedel: ${c.potion} 🧪` + (chk.ok || active ? '' : `\n⛔ ${chk.reason}`);
+      b.setAttribute('aria-label', c.name);
+      b.innerHTML = `<span class="ic">${c.icon}</span><span class="nm">${c.name}</span><span class="uses">${M.uses[id]}/${c.uses}</span>` + (M.cd[id] > 0 ? `<span class="cd">${M.cd[id]}</span>` : '');
+      b.addEventListener('click', () => useAbility(id));
+      bar.appendChild(b);
+    }
+  }
+  const abilityCtx = () => ({ mode: G.mode, playerTurn: !G.over && !G.busy && Engine.turn() === playerColor && G.M.pendingDouble !== 2, playerColor });
+
+  function refreshPanel() { renderAbilities(); renderCaptured(); renderMoves(); }
+
+  /* ============================ Tur akışı ================================ */
+  function setCheckHighlight() {
+    AC.Scene.setCheck(Engine.inCheck() ? Engine.kingSquare(Engine.turn()) : null);
+  }
+
+  function shatterSeals(reason) {
+    if (!G.M || !G.M.seals.length) return;
+    G.M.seals = [];
+    AC.Scene.setSeals([]);
+    toast(reason || 'Mühürler kırıldı: hamlesiz kalma önlendi.', 'ok');
+    Audio.play('seal');
+  }
+
+  function startPlayerTurn(first = false) {
+    if (isArena() && !first) {
+      const expired = Abilities.onPlayerTurnStart(G.M);
+      AC.Scene.setSeals(G.M.seals);
+      AC.Scene.setArrows([]);
+      if (expired.length) toast(`Mühür sona erdi: ${expired.join(', ')}`);
+    }
+    if (isArena() && Engine.legalMoves(playerFilter()).length === 0 && Engine.rawMoveCount() > 0) shatterSeals();
+    setCheckHighlight();
+    G.busy = false;
+    if (Engine.inCheck()) { setStatus('Şah! Kralını koru.', 'warn'); Audio.play('check'); }
+    else setStatus(G.mode === 'puzzle' ? `Beyaz oynar ve ${G.run.movesLeft} hamlede mat eder.` : 'Sıra sende.', 'turn-you');
+    refreshPanel();
+  }
+
+  function deselect() { G.selected = null; G.legal = []; AC.Scene.clearMarkers(); }
+
+  function onSquare(sq) {
+    if (G.over || G.busy || Engine.turn() !== playerColor) return;
+    Audio.ensure();
+    if (G.M && G.M.targeting && G.M.targeting !== 'double') { handleTarget(sq); return; }
+
+    const target = G.legal.find((m) => m.to === sq);
+    if (G.selected && target) { doPlayerMove(target); return; }
+
+    const p = Engine.pieceAt(sq);
+    if (p && p.color === playerColor) {
+      const ms = Engine.legalMoves(playerFilter()).filter((m) => m.from === sq);
+      G.selected = sq; G.legal = ms;
+      AC.Scene.showSelection(sq, ms.map((m) => ({ sq: m.to })), G.M && G.M.pendingDouble ? 0xffd25a : 0x6ae3ff);
+      if (!ms.length) toast(G.M && G.M.pendingDouble === 1 ? 'Çift Hamle: ilk hamle taş alamaz ve şah çekemez.' : 'Bu taşın yasal hamlesi yok.');
+      Audio.play('select');
+    } else deselect();
+  }
+
+  function recordCapture(ev) {
+    if (!ev || !ev.captured) return;
+    const c = ev.captured;
+    G.captured[c.color].push({ id: c.id, type: c.type, color: c.color, home: c.home });
+    if (G.M && G.M.shields[c.id]) delete G.M.shields[c.id];
+  }
+
+  async function doPlayerMove(m) {
+    G.busy = true;
+    deselect();
+    AC.Scene.setArrows([]);
+    AC.Scene.setHint(null);
+    const M = G.M;
+    const doubleFirst = M && M.pendingDouble === 1;
+    if (doubleFirst) Abilities.consume(M, 'double');
+
+    const before = G.mode === 'puzzle' ? Engine.snapshot() : null;
+    const ev = Engine.applyMove(m);
+    if (!ev) { G.busy = false; return; }
+    recordCapture(ev);
+    AC.Scene.setLastMove(ev.move.from, ev.move.to);
+    AC.Scene.setCheck(null);
+    await AC.Scene.animateMove(ev);
+    setCheckHighlight();
+    refreshPanel();
+
+    if (G.mode === 'puzzle') return puzzleAfterMove(ev, before);
+
+    if (doubleFirst) {
+      Engine.passTurn();
+      M.pendingDouble = 2;
+      G.busy = false;
+      setStatus('⚡ Çift Hamle: ikinci hamleni yap (şah çekemez).', 'warn');
+      if (Engine.legalMoves(playerFilter()).length === 0 && Engine.rawMoveCount() > 0) shatterSeals();
+      refreshPanel();
+      return;
+    }
+    if (M && M.pendingDouble === 2) { M.pendingDouble = 0; M.targeting = null; }
+
+    if (checkEnd()) return;
+    aiTurn();
+  }
+
+  async function aiTurn() {
+    G.busy = true;
+    setStatus('Rakip düşünüyor…');
+    refreshPanel();
+    await AC.Scene.wait(280);
+    const M = G.M;
+    const filter = isArena() ? Abilities.aiFilter(M) : null;
+    if (isArena() && Engine.legalMoves(filter).length === 0 && Engine.rawMoveCount() > 0) shatterSeals();
+    const best = Engine.bestMoves({
+      depth: G.ai.depth, noise: G.ai.noise, count: 1,
+      filter: isArena() ? Abilities.aiFilter(M) : null,
+      rootFilter: isArena() ? Abilities.aiRootFilter(M) : null,
+    })[0];
+    if (!best) { checkEnd(); return; }
+    const mv = best.move;
+
+    const shielded = isArena() ? Abilities.isShieldedCapture(M, mv) : null;
+    if (shielded && !Engine.inCheck()) {
+      // Kristal Zırh: saldırı engellenir, hamle uygulanmaz, sıra oyuncuya geçer
+      const attacker = Engine.pieceAt(mv.from);
+      await AC.Scene.animateShieldBlock(attacker.id, mv.from, shielded.id);
+      delete M.shields[shielded.id];
+      Engine.passTurn();
+      toast(`💠 Kristal Zırh ${NAMES[shielded.type]} taşını korudu! Rakibin turu yandı.`, 'ok');
+    } else {
+      if (shielded) { delete M.shields[shielded.id]; AC.Scene.setShield(shielded.id, false); toast('Kalkan kraliyet baskısına dayanamadı (rakip şah altındaydı).'); }
+      const ev = Engine.applyMove(mv);
+      recordCapture(ev);
+      AC.Scene.setLastMove(ev.move.from, ev.move.to);
+      AC.Scene.setCheck(null);
+      await AC.Scene.animateMove(ev);
+    }
+    if (checkEnd()) return;
+    startPlayerTurn();
+  }
+
+  function checkEnd() {
+    const r = Engine.result();
+    setCheckHighlight();
+    if (!r) return false;
+    G.over = true; G.busy = false;
+    refreshPanel();
+    const outcome = r.winner === playerColor ? 'win' : r.winner ? 'loss' : 'draw';
+    setTimeout(() => endMatch(outcome, r.type), 650);
+    return true;
+  }
+
+  function endMatch(outcome, how) {
+    const s = State.session;
+    let reward = null, extra = '';
+    State.update((p) => { if (outcome === 'win') p.stats.wins++; else if (outcome === 'loss') p.stats.losses++; else p.stats.draws++; }, 'stats');
+    if (outcome === 'win') {
+      if (G.mode === 'arena') {
+        const st = WorldMap.stage(s.stageIndex);
+        const firstTime = !State.profile.campaign.completed[st.id];
+        reward = firstTime ? st.reward : { gold: Math.round(st.reward.gold / 4), potions: 0 };
+        State.update((p) => {
+          p.campaign.completed[st.id] = true;
+          p.campaign.unlocked = Math.max(p.campaign.unlocked, Math.min(14, st.index + 1));
+          p.gold += reward.gold; p.potions += reward.potions;
+        }, 'reward');
+        if (firstTime && st.index < 14 && st.sub === 2) extra = `<p>Yeni bölge açıldı: <b>${esc(WorldMap.stage(st.index + 1).region.name)}</b></p>`;
+        if (firstTime && st.index === 14) extra = '<p>👑 Donmuş Kale düştü! Seferi tamamladın.</p>';
+      } else if (G.mode === 'classic') {
+        reward = { gold: 10 * s.difficulty, potions: 0 };
+        State.addReward(reward.gold, 0);
+      }
+      Audio.play('win');
+    } else Audio.play(outcome === 'loss' ? 'lose' : 'click');
+
+    const icon = outcome === 'win' ? '🏆' : outcome === 'loss' ? '💀' : '🤝';
+    const title = outcome === 'win' ? 'Zafer!' : outcome === 'loss' ? 'Yenilgi' : 'Berabere';
+    const howTxt = { checkmate: 'Şah mat', stalemate: 'Pat', draw: 'Beraberlik kuralı', resign: 'Teslim' }[how] || '';
+    const next = G.mode === 'arena' && outcome === 'win' && s.stageIndex < 14;
+    openModal(`<div class="result">
+        <div class="big">${icon}</div><h2>${title}</h2><p class="sub">${howTxt}</p>
+        ${reward ? `<div class="reward">+${reward.gold} 🪙 ${reward.potions ? ` · +${reward.potions} 🧪` : ''}</div>` : ''}
+        ${extra}
+        <div class="row">
+          <button class="btn" data-act="again">Tekrar</button>
+          ${next ? '<button class="btn primary" data-act="next">Sonraki Aşama</button>' : ''}
+          <button class="btn ghost" data-act="back">${G.mode === 'arena' ? 'Haritaya Dön' : 'Menü'}</button>
+        </div></div>`, (body) => {
+      body.querySelector('[data-act=again]').onclick = () => { closeModal(); restart(); };
+      const n = body.querySelector('[data-act=next]');
+      if (n) n.onclick = () => { closeModal(); startArena(s.stageIndex + 1); };
+      body.querySelector('[data-act=back]').onclick = () => { closeModal(); leave(); };
+    });
+    if (reward && reward.gold) Audio.play('coin');
+  }
+
+  function restart() {
+    const s = State.session;
+    if (G.mode === 'arena') startArena(s.stageIndex);
+    else if (G.mode === 'classic') startClassic(s.difficulty);
+    else if (G.mode === 'puzzle') startPuzzle(s.puzzleId);
+  }
+  function leave() {
+    const wasArena = G.mode === 'arena';
+    G.over = true;
+    State.setSession({ mode: null, match: null });
+    showScreen(wasArena ? 'map' : 'home');
+    renderHUD();
+  }
+
+  /* ============================ Yetenekler =============================== */
+  function useAbility(id) {
+    const M = G.M;
+    Audio.ensure();
+    if (M.targeting === id) { cancelTargeting(); return; }
+    const chk = Abilities.canUse(M, id, abilityCtx());
+    if (!chk.ok) { toast(chk.reason, 'err'); Audio.play('error'); return; }
+    cancelTargeting(true);
+    deselect();
+    const c = Abilities.config(id);
+    switch (id) {
+      case 'double':
+        M.pendingDouble = 1; M.targeting = 'double';
+        setStatus('⚡ Çift Hamle hazır: ilk hamleni yap (taş alamaz, şah çekemez). İptal için tekrar bas.', 'warn');
+        break;
+      case 'seal':
+        M.targeting = 'seal';
+        setStatus('🔒 Mühürlemek için boş bir kare seç.', 'warn');
+        break;
+      case 'shield': {
+        M.targeting = 'shield';
+        const targets = Engine.pieces().filter((p) => p.color === playerColor && p.type !== 'k' && !M.shields[p.id]).map((p) => ({ sq: p.sq, color: 0x7fe3ff }));
+        AC.Scene.showSelection(null, targets, 0x7fe3ff);
+        setStatus('💠 Kalkan verilecek dost taşı seç (Şah hariç).', 'warn');
+        break;
+      }
+      case 'rebirth':
+        M.targeting = 'rebirth';
+        renderPicker();
+        setStatus('🔥 Geri getirilecek taşı seç.', 'warn');
+        break;
+      case 'prophecy': {
+        Abilities.consume(M, 'prophecy');
+        const parts = Engine.fen().split(' '); parts[1] = aiColor; parts[3] = '-';
+        const top = Engine.bestMoves({ fen: parts.join(' '), depth: Math.max(2, G.ai.depth), count: 2, filter: Abilities.aiFilter(M) });
+        M.prophecy = top.map((t) => ({ from: t.move.from, to: t.move.to }));
+        AC.Scene.setArrows(M.prophecy);
+        Audio.play('ability');
+        setStatus(`👁 Kehanet: ${top.map((t) => t.move.san).join(' / ') || 'tehdit yok'}`, 'turn-you');
+        break;
+      }
+    }
+    void c;
+    renderAbilities();
+  }
+
+  function cancelTargeting(silent) {
+    const M = G.M; if (!M) return;
+    if (M.targeting === 'double' && M.pendingDouble === 1) M.pendingDouble = 0;
+    M.targeting = null;
+    $('#picker').classList.add('hidden');
+    AC.Scene.clearMarkers();
+    if (!silent) { setStatus('Sıra sende.', 'turn-you'); renderAbilities(); }
+  }
+
+  function handleTarget(sq) {
+    const M = G.M;
+    const p = Engine.pieceAt(sq);
+    if (M.targeting === 'seal') {
+      if (p) { toast('Sadece boş kare mühürlenebilir.', 'err'); Audio.play('error'); return; }
+      if (M.seals.some((s) => s.sq === sq)) { toast('Bu kare zaten mühürlü.', 'err'); return; }
+      Abilities.consume(M, 'seal');
+      M.seals.push({ sq, turns: Abilities.config('seal').duration });
+      AC.Scene.setSeals(M.seals);
+      Audio.play('seal');
+      toast(`🔒 ${sq} karesi ${Abilities.config('seal').duration} tur mühürlendi.`);
+      if (Engine.legalMoves(playerFilter()).length === 0 && Engine.rawMoveCount() > 0) shatterSeals();
+    } else if (M.targeting === 'shield') {
+      if (!p || p.color !== playerColor || p.type === 'k') { toast('Şah hariç bir dost taş seç.', 'err'); Audio.play('error'); return; }
+      if (M.shields[p.id]) { toast('Bu taş zaten kalkanlı.', 'err'); return; }
+      Abilities.consume(M, 'shield');
+      M.shields[p.id] = true;
+      AC.Scene.setShield(p.id, true);
+      Audio.play('shield');
+      toast(`💠 ${NAMES[p.type]} kristal zırhla korunuyor.`);
+    } else return;
+    M.targeting = null;
+    AC.Scene.clearMarkers();
+    setStatus('Sıra sende — yetenek kullanıldı, şimdi hamleni yap.', 'turn-you');
+    renderAbilities();
+  }
+
+  function renderPicker() {
+    const M = G.M;
+    const el = $('#picker');
+    const sealed = new Set(M.seals.map((s) => s.sq));
+    const list = Abilities.rebirthCandidates(M, playerColor);
+    el.innerHTML = '<div style="width:100%">Geri getir (başlangıç karesine):</div>';
+    list.forEach((p) => {
+      const b = document.createElement('button');
+      b.className = 'pk';
+      b.textContent = `${GLYPH.w[p.type]} ${NAMES[p.type]} → ${p.home}`;
+      b.disabled = sealed.has(p.home);
+      if (b.disabled) b.title = 'Başlangıç karesi mühürlü';
+      b.onclick = () => doRebirth(p);
+      el.appendChild(b);
+    });
+    const c = document.createElement('button');
+    c.className = 'pk'; c.textContent = 'İptal';
+    c.onclick = () => cancelTargeting();
+    el.appendChild(c);
+    el.classList.remove('hidden');
+  }
+
+  async function doRebirth(p) {
+    const M = G.M;
+    if (!Engine.placePiece(p, p.home)) { toast('Bu taş rakibe şah çekeceği için geri getirilemez.', 'err'); Audio.play('error'); return; }
+    Abilities.consume(M, 'rebirth');
+    M.captured.w = M.captured.w.filter((x) => x.id !== p.id);
+    M.targeting = null;
+    $('#picker').classList.add('hidden');
+    G.busy = true;
+    Audio.play('spawn');
+    await AC.Scene.spawnPiece({ ...p, sq: p.home });
+    G.busy = false;
+    toast(`🔥 ${NAMES[p.type]} ${p.home} karesinde yeniden doğdu!`, 'ok');
+    setStatus('Sıra sende — şimdi hamleni yap.', 'turn-you');
+    refreshPanel();
+  }
+
+  /* ============================== Bulmaca ================================ */
+  function updatePuzzleInfo() {
+    const pz = G.run.puzzle;
+    const done = !!State.profile.puzzles.solved[pz.id];
+    $('#puzzleInfo').innerHTML = `Hedef: <b>${pz.mate} hamlede mat</b> · Ödül: ${pz.reward.gold} 🪙 + ${pz.reward.potions} 🧪 ${done ? '(çözüldü ✓)' : ''}`;
+  }
+
+  async function puzzleAfterMove(ev, before) {
+    const uci = ev.move.from + ev.move.to + (ev.move.promotion || '');
+    const res = Puzzles.judge(G.run, uci);
+    if (res.status === 'wrong') {
+      G.run.mistakes++;
+      Audio.play('error');
+      toast('Bu çözüm değil. Tekrar dene!', 'err');
+      await AC.Scene.wait(500);
+      Engine.restore(before);
+      G.captured = { w: [], b: [] };
+      AC.Scene.setupPieces(Engine.pieces());
+      AC.Scene.setLastMove(null);
+      startPlayerTurn();
+      return;
+    }
+    if (res.status === 'solved') { puzzleSolved(); return; }
+    await AC.Scene.wait(300);
+    const rev = Engine.applyMove(res.reply);
+    recordCapture(rev);
+    AC.Scene.setLastMove(rev.move.from, rev.move.to);
+    await AC.Scene.animateMove(rev);
+    startPlayerTurn();
+  }
+
+  function puzzleSolved() {
+    G.over = true;
+    const pz = G.run.puzzle;
+    const first = !State.profile.puzzles.solved[pz.id];
+    if (first) State.update((p) => { p.puzzles.solved[pz.id] = true; p.gold += pz.reward.gold; p.potions += pz.reward.potions; }, 'reward');
+    Audio.play('win');
+    setCheckHighlight();
+    refreshPanel();
+    const idx = Puzzles.LIST.indexOf(pz);
+    const next = Puzzles.LIST[idx + 1];
+    setTimeout(() => openModal(`<div class="result"><div class="big">🧩</div><h2>Çözüldü!</h2>
+      <p class="sub">${esc(pz.title)} · ${G.run.mistakes ? G.run.mistakes + ' hata' : 'hatasız'}</p>
+      ${first ? `<div class="reward">+${pz.reward.gold} 🪙 · +${pz.reward.potions} 🧪</div>` : '<p class="sub">Ödül daha önce alındı.</p>'}
+      <div class="row">${next ? '<button class="btn primary" data-act="next">Sonraki Bulmaca</button>' : ''}
+      <button class="btn" data-act="list">Bulmaca Listesi</button><button class="btn ghost" data-act="menu">Menü</button></div></div>`, (b) => {
+      const n = b.querySelector('[data-act=next]');
+      if (n) n.onclick = () => { closeModal(); startPuzzle(next.id); };
+      b.querySelector('[data-act=list]').onclick = () => { closeModal(); openPuzzles(); };
+      b.querySelector('[data-act=menu]').onclick = () => { closeModal(); leave(); };
+    }), 600);
+    if (first) Audio.play('coin');
+  }
+
+  /* ============================== Modallar =============================== */
+  function openPuzzles() {
+    let html = '<h2>🧩 Gallery / Puzzles</h2><p class="sub">Sırayla açılır. İlk çözümde ödül kazanılır.</p>';
+    let tier = '';
+    Puzzles.LIST.forEach((pz, i) => {
+      if (pz.tier !== tier) { tier = pz.tier; html += `<div class="tier">${tier}</div>`; }
+      const solved = !!State.profile.puzzles.solved[pz.id];
+      const open = Puzzles.isUnlocked(i);
+      html += `<div class="item ${solved ? 'solved' : ''} ${open ? '' : 'locked'}">
+        <div style="font-size:24px">${solved ? '✅' : open ? '♟' : '🔒'}</div>
+        <div class="grow"><h4>${esc(pz.title)}</h4><p>${pz.mate} hamlede mat · ${pz.reward.gold} 🪙 + ${pz.reward.potions} 🧪</p></div>
+        <button class="btn sm ${open ? 'primary' : ''}" data-pz="${pz.id}" ${open ? '' : 'disabled'}>${solved ? 'Tekrar' : 'Çöz'}</button></div>`;
+    });
+    openModal(html, (b) => b.querySelectorAll('[data-pz]').forEach((x) => (x.onclick = () => { closeModal(); startPuzzle(x.dataset.pz); })));
+  }
+
+  function openHeroes() {
+    const H = AC.Scene.HEROES;
+    const p = State.profile;
+    const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+    let html = '<h2>🛡 Heroes</h2><p class="sub">Ordunun görünümünü seç. Temalar yalnızca görseldir; oyun dengesini etkilemez.</p><div class="list">';
+    for (const id of State.HERO_IDS) {
+      const h = H[id];
+      const owned = p.heroes.owned.includes(id);
+      const active = p.heroes.active === id;
+      html += `<div class="item"><div class="swatches"><i style="background:${hex(h.w.main)}"></i><i style="background:${hex(h.w.acc)}"></i><i style="background:${hex(h.b.main)}"></i><i style="background:${hex(h.b.acc)}"></i></div>
+        <div class="grow"><h4>${esc(h.name)}</h4><p>${owned ? (active ? 'Aktif' : 'Sahipsin') : h.price + ' 🪙'}</p></div>
+        <button class="btn sm ${active ? '' : 'primary'}" data-hero="${id}" ${active ? 'disabled' : ''}>${active ? 'Seçili' : owned ? 'Seç' : 'Satın Al'}</button></div>`;
+    }
+    html += '</div>';
+    openModal(html, (b) => b.querySelectorAll('[data-hero]').forEach((x) => (x.onclick = () => {
+      const id = x.dataset.hero;
+      const owned = State.profile.heroes.owned.includes(id);
+      if (!owned) {
+        if (!State.spendGold(H[id].price)) { toast('Yeterli altın yok.', 'err'); Audio.play('error'); return; }
+        State.update((pp) => pp.heroes.owned.push(id), 'heroes');
+        Audio.play('coin');
+      }
+      State.update((pp) => { pp.heroes.active = id; }, 'heroes');
+      applyHeroes();
+      openHeroes();
+    })));
+  }
+
+  function applyHeroes() {
+    AC.Scene.setHeroes(State.profile.heroes.active);
+    if (State.session.screen === 'game' && Engine.game) {
+      AC.Scene.setupPieces(Engine.pieces());
+      if (G.M) for (const id in G.M.shields) AC.Scene.setShield(id, true);
+    }
+  }
+
+  function openUpgrades() {
+    const p = State.profile;
+    let html = '<h2>⬆ Upgrade</h2><p class="sub">Yükseltmeler yalnızca bekleme/süreyi iyileştirir; maç başı kullanım hakları sabittir.</p><div class="list">';
+    for (const id of State.ABILITY_IDS) {
+      const d = Abilities.DEFS[id], u = Abilities.UPGRADES[id];
+      const lvl = p.upgrades[id];
+      const dots = [0, 1].map((i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+      let right, info;
+      if (!u) { info = 'Sabit: maçta 1 hak, bekleme yok (denge).'; right = '<button class="btn sm" disabled>—</button>'; }
+      else if (lvl >= State.MAX_UPGRADE) { info = u.label(lvl) + ' · MAKS'; right = '<button class="btn sm" disabled>Maks</button>'; }
+      else { info = `Şimdi: ${u.label(lvl)} → Sonra: ${u.label(lvl + 1)}`; right = `<button class="btn sm primary" data-up="${id}">${u.cost[lvl]} 🪙</button>`; }
+      html += `<div class="item"><div style="font-size:24px">${d.icon}</div><div class="grow"><h4>${d.name}${u ? `<span class="lvl">${dots}</span>` : ''}</h4><p>${esc(d.desc)}</p><p>${esc(info)}</p></div>${right}</div>`;
+    }
+    html += '</div>';
+    openModal(html, (b) => b.querySelectorAll('[data-up]').forEach((x) => (x.onclick = () => {
+      const id = x.dataset.up;
+      const lvl = State.profile.upgrades[id];
+      const cost = Abilities.UPGRADES[id].cost[lvl];
+      if (!State.spendGold(cost)) { toast('Yeterli altın yok.', 'err'); Audio.play('error'); return; }
+      State.update((pp) => { pp.upgrades[id] = Math.min(State.MAX_UPGRADE, lvl + 1); }, 'upgrade');
+      Audio.play('ability');
+      toast(`${Abilities.DEFS[id].name} yükseltildi!`, 'ok');
+      openUpgrades();
+      if (isArena()) renderAbilities();
+    })));
+  }
+
+  /* ============================ Yedekleme ================================ */
+  function backup() {
+    const blob = new Blob([State.exportJSON()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `arena-chess-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('Yedek indirildi.', 'ok');
+  }
+  function restore(file) {
+    if (!file) return;
+    if (file.size > 512 * 1024) { toast('Dosya çok büyük.', 'err'); return; }
+    const r = new FileReader();
+    r.onerror = () => toast('Dosya okunamadı.', 'err');
+    r.onload = () => {
+      const res = State.importJSON(String(r.result));
+      if (!res.ok) { toast('Yükleme başarısız: ' + res.error, 'err'); Audio.play('error'); return; }
+      applyHeroes();
+      if (State.session.screen === 'map') WorldMap.render($('#worldMap'), (st) => startArena(st.index));
+      toast(res.warnings.length ? `Yüklendi (${res.warnings.length} alan onarıldı).` : 'Yedek başarıyla yüklendi.', 'ok');
+      if (res.warnings.length) console.warn('Yedek uyarıları:', res.warnings);
+      Audio.play('coin');
+    };
+    r.readAsText(file);
+  }
+
+  /* ============================== Başlat ================================= */
+  function bind() {
+    let diff = 2;
+    $$('.seg-btn').forEach((b) => (b.onclick = () => { diff = +b.dataset.diff; $$('.seg-btn').forEach((x) => x.classList.toggle('active', x === b)); Audio.play('click'); }));
+    $('#btnClassic').onclick = () => { Audio.play('click'); startClassic(diff); };
+    $('#btnPuzzles').onclick = () => { Audio.play('click'); openPuzzles(); };
+    $('#btnGallery').onclick = () => { Audio.play('click'); openPuzzles(); };
+    $('#btnMap').onclick = () => { Audio.play('click'); showScreen('map'); renderHUD(); };
+    $('#btnHeroes').onclick = () => { Audio.play('click'); openHeroes(); };
+    $('#btnUpgrade').onclick = () => { Audio.play('click'); openUpgrades(); };
+    $$('[data-go]').forEach((b) => (b.onclick = () => { showScreen(b.dataset.go); renderHUD(); }));
+    $('#btnHome').onclick = () => {
+      if (State.session.screen === 'game' && !G.over && !confirm('Maçtan çıkılsın mı? (Kayıp sayılmaz)')) return;
+      G.over = true; showScreen('home'); renderHUD();
+    };
+    $('#btnSound').onclick = () => { State.update((p) => { p.settings.sound = !p.settings.sound; }, 'settings'); Audio.play('click'); };
+    $('#btnBackup').onclick = backup;
+    $('#btnRestore').onclick = () => $('#fileInput').click();
+    $('#fileInput').onchange = (e) => { restore(e.target.files[0]); e.target.value = ''; };
+    $('#modalClose').onclick = closeModal;
+    $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+    $('#btnCam').onclick = () => AC.Scene.resetCamera();
+    $('#btnLeave').onclick = () => {
+      if (!G.over && G.mode !== 'puzzle') {
+        if (!confirm('Teslim olup çıkmak istiyor musun?')) return;
+        G.over = true;
+        State.update((p) => p.stats.losses++, 'stats');
+      }
+      leave();
+    };
+    $('#btnHint').onclick = () => {
+      if (G.mode !== 'puzzle' || G.busy || G.over) return;
+      const sq = Puzzles.hint(G.run);
+      G.run.hintUsed = true;
+      AC.Scene.setHint(sq);
+      toast(sq ? `İpucu: ${sq} karesindeki taşa bak.` : 'İpucu bulunamadı.');
+    };
+    $('#btnRetry').onclick = () => { if (G.mode === 'puzzle' && !G.busy) startPuzzle(State.session.puzzleId); };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { if (!$('#modal').classList.contains('hidden')) closeModal(); else if (G.M && G.M.targeting) cancelTargeting(); else deselect(); }
+    });
+    State.subscribe((reason) => {
+      if (reason === 'match') { if (State.session.screen === 'game') renderMoves(); return; }
+      renderHUD();
+    });
+  }
+
+  function boot() {
+    State.load();
+    bind();
+    renderHUD();
+    if (!window.Chess || !window.THREE) {
+      toast('Kütüphaneler yüklenemedi (internet bağlantısını kontrol edin).', 'err');
+      $$('.mode-card .btn.primary').forEach((b) => (b.disabled = true));
+      return;
+    }
+    try { AC.Scene.init($('#stage3d'), onSquare); }
+    catch (e) { console.error(e); $('#glError').classList.remove('hidden'); }
+  }
+
+  AC.App = { G, startClassic, startArena, startPuzzle, toast, onSquare, useAbility };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();

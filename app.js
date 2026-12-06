@@ -207,6 +207,7 @@
     captured: { w: [], b: [] },
     ai: { depth: 2, noise: 30 },
     puzzleSnap: null,
+    token: 0,       // maç kimliği: eski maçın gecikmeli işlemleri yeni maça karışmasın
   };
   const playerColor = 'w';
   const aiColor = 'b';
@@ -215,6 +216,7 @@
   function playerFilter() { return isArena() ? Abilities.playerFilter(G.M) : null; }
 
   function beginMatch({ mode, fen, theme, sub = 0, title, ai }) {
+    G.token++;
     G.mode = mode; G.over = false; G.busy = false; G.selected = null; G.legal = [];
     G.M = mode === 'arena' ? Abilities.createMatchState() : null;
     G.captured = G.M ? G.M.captured : { w: [], b: [] };
@@ -360,13 +362,15 @@
     const doubleFirst = M && M.pendingDouble === 1;
     if (doubleFirst) Abilities.consume(M, 'double');
 
-    const before = G.mode === 'puzzle' ? Engine.snapshot() : null;
+    const tok = G.token;
+    const before = G.mode === 'puzzle' ? { snap: Engine.snapshot(), captured: JSON.parse(JSON.stringify(G.captured)) } : null;
     const ev = Engine.applyMove(m);
     if (!ev) { G.busy = false; return; }
     recordCapture(ev);
     AC.Scene.setLastMove(ev.move.from, ev.move.to);
     AC.Scene.setCheck(null);
     await AC.Scene.animateMove(ev);
+    if (tok !== G.token || G.over) return;
     setCheckHighlight();
     refreshPanel();
 
@@ -388,10 +392,13 @@
   }
 
   async function aiTurn() {
+    const tok = G.token;
+    const alive = () => tok === G.token && !G.over && Engine.turn() === aiColor;
     G.busy = true;
     setStatus('Rakip düşünüyor…');
     refreshPanel();
     await AC.Scene.wait(280);
+    if (!alive()) return;
     const M = G.M;
     const filter = isArena() ? Abilities.aiFilter(M) : null;
     if (isArena() && Engine.legalMoves(filter).length === 0 && Engine.rawMoveCount() > 0) shatterSeals();
@@ -408,6 +415,7 @@
       // Kristal Zırh: saldırı engellenir, hamle uygulanmaz, sıra oyuncuya geçer
       const attacker = Engine.pieceAt(mv.from);
       await AC.Scene.animateShieldBlock(attacker.id, mv.from, shielded.id);
+      if (!alive()) return;
       delete M.shields[shielded.id];
       Engine.passTurn();
       toast(`💠 Kristal Zırh ${NAMES[shielded.type]} taşını korudu! Rakibin turu yandı.`, 'ok');
@@ -418,6 +426,7 @@
       AC.Scene.setLastMove(ev.move.from, ev.move.to);
       AC.Scene.setCheck(null);
       await AC.Scene.animateMove(ev);
+      if (tok !== G.token || G.over) return;
     }
     if (checkEnd()) return;
     startPlayerTurn();
@@ -430,16 +439,19 @@
     G.over = true; G.busy = false;
     refreshPanel();
     const outcome = r.winner === playerColor ? 'win' : r.winner ? 'loss' : 'draw';
-    setTimeout(() => endMatch(outcome, r.type), 650);
+    const tok = G.token;
+    const ctx = { mode: G.mode, stageIndex: State.session.stageIndex, difficulty: State.session.difficulty };
+    // Maçtan çıkılmış olsa bile sonuç/ödül kaydedilir; sadece pencere gösterilmez
+    setTimeout(() => endMatch(outcome, r.type, ctx, tok !== G.token), 650);
     return true;
   }
 
-  function endMatch(outcome, how) {
-    const s = State.session;
+  function endMatch(outcome, how, ctx, silent = false) {
+    const s = ctx;
     let reward = null, extra = '';
     State.update((p) => { if (outcome === 'win') p.stats.wins++; else if (outcome === 'loss') p.stats.losses++; else p.stats.draws++; }, 'stats');
     if (outcome === 'win') {
-      if (G.mode === 'arena') {
+      if (s.mode === 'arena') {
         const st = WorldMap.stage(s.stageIndex);
         const firstTime = !State.profile.campaign.completed[st.id];
         reward = firstTime ? st.reward : { gold: Math.round(st.reward.gold / 4), potions: 0 };
@@ -450,17 +462,18 @@
         }, 'reward');
         if (firstTime && st.index < 14 && st.sub === 2) extra = `<p>Yeni bölge açıldı: <b>${esc(WorldMap.stage(st.index + 1).region.name)}</b></p>`;
         if (firstTime && st.index === 14) extra = '<p>👑 Donmuş Kale düştü! Seferi tamamladın.</p>';
-      } else if (G.mode === 'classic') {
+      } else if (s.mode === 'classic') {
         reward = { gold: 10 * s.difficulty, potions: 0 };
         State.addReward(reward.gold, 0);
       }
-      Audio.play('win');
-    } else Audio.play(outcome === 'loss' ? 'lose' : 'click');
+      if (!silent) Audio.play('win');
+    } else if (!silent) Audio.play(outcome === 'loss' ? 'lose' : 'click');
+    if (silent) return;
 
     const icon = outcome === 'win' ? '🏆' : outcome === 'loss' ? '💀' : '🤝';
     const title = outcome === 'win' ? 'Zafer!' : outcome === 'loss' ? 'Yenilgi' : 'Berabere';
     const howTxt = { checkmate: 'Şah mat', stalemate: 'Pat', draw: 'Beraberlik kuralı', resign: 'Teslim' }[how] || '';
-    const next = G.mode === 'arena' && outcome === 'win' && s.stageIndex < 14;
+    const next = s.mode === 'arena' && outcome === 'win' && s.stageIndex < 14;
     openModal(`<div class="result">
         <div class="big">${icon}</div><h2>${title}</h2><p class="sub">${howTxt}</p>
         ${reward ? `<div class="reward">+${reward.gold} 🪙 ${reward.potions ? ` · +${reward.potions} 🧪` : ''}</div>` : ''}
@@ -468,7 +481,7 @@
         <div class="row">
           <button class="btn" data-act="again">Tekrar</button>
           ${next ? '<button class="btn primary" data-act="next">Sonraki Aşama</button>' : ''}
-          <button class="btn ghost" data-act="back">${G.mode === 'arena' ? 'Haritaya Dön' : 'Menü'}</button>
+          <button class="btn ghost" data-act="back">${s.mode === 'arena' ? 'Haritaya Dön' : 'Menü'}</button>
         </div></div>`, (body) => {
       body.querySelector('[data-act=again]').onclick = () => { closeModal(); restart(); };
       const n = body.querySelector('[data-act=next]');
@@ -487,6 +500,7 @@
   function leave() {
     const wasArena = G.mode === 'arena';
     G.over = true;
+    G.token++;
     State.setSession({ mode: null, match: null });
     showScreen(wasArena ? 'map' : 'home');
     renderHUD();
@@ -605,7 +619,9 @@
     $('#picker').classList.add('hidden');
     G.busy = true;
     Audio.play('spawn');
+    const tok = G.token;
     await AC.Scene.spawnPiece({ ...p, sq: p.home });
+    if (tok !== G.token) return;
     G.busy = false;
     toast(`🔥 ${NAMES[p.type]} ${p.home} karesinde yeniden doğdu!`, 'ok');
     setStatus('Sıra sende — şimdi hamleni yap.', 'turn-you');
@@ -621,14 +637,16 @@
 
   async function puzzleAfterMove(ev, before) {
     const uci = ev.move.from + ev.move.to + (ev.move.promotion || '');
+    const tok = G.token;
     const res = Puzzles.judge(G.run, uci);
     if (res.status === 'wrong') {
       G.run.mistakes++;
       Audio.play('error');
       toast('Bu çözüm değil. Tekrar dene!', 'err');
       await AC.Scene.wait(500);
-      Engine.restore(before);
-      G.captured = { w: [], b: [] };
+      if (tok !== G.token) return;
+      Engine.restore(before.snap);
+      G.captured = before.captured;
       AC.Scene.setupPieces(Engine.pieces());
       AC.Scene.setLastMove(null);
       startPlayerTurn();
@@ -636,10 +654,12 @@
     }
     if (res.status === 'solved') { puzzleSolved(); return; }
     await AC.Scene.wait(300);
+    if (tok !== G.token) return;
     const rev = Engine.applyMove(res.reply);
     recordCapture(rev);
     AC.Scene.setLastMove(rev.move.from, rev.move.to);
     await AC.Scene.animateMove(rev);
+    if (tok !== G.token) return;
     startPlayerTurn();
   }
 
@@ -750,7 +770,7 @@
     const blob = new Blob([State.exportJSON()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `arena-chess-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `shahrune-yedek-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast('Yedek indirildi.', 'ok');
@@ -786,7 +806,7 @@
     $$('[data-go]').forEach((b) => (b.onclick = () => { showScreen(b.dataset.go); renderHUD(); }));
     $('#btnHome').onclick = () => {
       if (State.session.screen === 'game' && !G.over && !confirm('Maçtan çıkılsın mı? (Kayıp sayılmaz)')) return;
-      G.over = true; showScreen('home'); renderHUD();
+      G.over = true; G.token++; showScreen('home'); renderHUD();
     };
     $('#btnSound').onclick = () => { State.update((p) => { p.settings.sound = !p.settings.sound; }, 'settings'); Audio.play('click'); };
     $('#btnBackup').onclick = backup;

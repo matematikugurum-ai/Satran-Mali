@@ -86,6 +86,7 @@
     if (name === 'map') WorldMap.render($('#worldMap'), (st) => { Audio.play('click'); startArena(st.index); });
     if (name === 'game') requestAnimationFrame(() => AC.Scene.resize());
     document.body.classList.toggle('on-splash', name === 'splash');
+    document.body.classList.toggle('on-home', name === 'home');
     if (name === 'splash') Splash.start(); else Splash.stop();
     if (AC.City) { if (name === 'home') renderHub(); else AC.City.stop(); }
     if (AC.CityArt && name !== 'home') AC.CityArt.stop();
@@ -181,6 +182,11 @@
       const el = $('#' + k);
       if (lastRes[k] !== null && lastRes[k] !== p[k]) { el.parentElement.classList.remove('bump'); void el.offsetWidth; el.parentElement.classList.add('bump'); }
       el.textContent = p[k];
+      const hub = $(k === 'gold' ? '#hubGold' : '#hubPotions');
+      if (hub) {
+        if (lastRes[k] !== null && lastRes[k] !== p[k]) { hub.parentElement.classList.remove('bump'); void hub.offsetWidth; hub.parentElement.classList.add('bump'); }
+        hub.textContent = p[k];
+      }
       lastRes[k] = p[k];
     }
     $('#btnSound').textContent = p.settings.sound ? '🔊' : '🔇';

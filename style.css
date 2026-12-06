@@ -204,6 +204,21 @@ body.on-splash main { inset: 0; }
 .city-dots button { width: 11px; height: 11px; padding: 0; border-radius: 50%; border: 0; background: rgba(255,255,255,.35); }
 .city-dots button.on { background: #fff; transform: scale(1.25); }
 .city-dots button:disabled { opacity: .25; cursor: not-allowed; }
+.city-head, .city-foot { z-index: 3; }
+.city-art { position: absolute; inset: 0; z-index: 2; overflow: hidden; cursor: grab; touch-action: pan-y; background: #0a0c1a; }
+.city-art.hidden { display: none; }
+.city-art.grabbing { cursor: grabbing; }
+.city-stage { position: absolute; left: 0; top: 0; will-change: transform; }
+.city-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .8s ease; user-select: none; -webkit-user-drag: none; }
+.city-img.on { opacity: 1; }
+.city-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.city-spots { position: absolute; inset: 0; }
+.city-spot { position: absolute; transform: translate(-50%, -50%); width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; }
+.city-spot i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255,220,140,.9); background: radial-gradient(circle, rgba(255,210,120,.55), rgba(255,170,60,.05) 65%); box-shadow: 0 0 18px rgba(255,190,90,.8); animation: spotPulse 2s ease-in-out infinite; }
+.city-spot span { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%) translateY(4px); padding: 6px 11px; border-radius: 9px; background: rgba(8,6,4,.85); border: 1px solid rgba(255,213,106,.7); color: #ffe9a8; font-size: 13px; font-weight: 700; white-space: nowrap; opacity: 0; transition: .18s; pointer-events: none; }
+.city-spot:hover span, .city-spot:focus-visible span { opacity: 1; transform: translateX(-50%); }
+.city-spot:hover i { animation-duration: .7s; background: radial-gradient(circle, rgba(255,230,160,.85), rgba(255,170,60,.1) 65%); }
+@keyframes spotPulse { 50% { transform: scale(1.25); opacity: .65; } }
 .city-tip { position: absolute; z-index: 3; transform: translate(-50%, -100%); padding: 6px 10px; border-radius: 9px; background: rgba(0,0,0,.78); border: 1px solid rgba(255,213,106,.6); font-size: 13px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; }
 .city-tip.show { opacity: 1; }
 .hub-right { display: grid; grid-template-rows: 1.4fr 1fr; gap: 18px; min-height: 420px; }

@@ -87,7 +87,8 @@
     if (name === 'game') requestAnimationFrame(() => AC.Scene.resize());
     document.body.classList.toggle('on-splash', name === 'splash');
     if (name === 'splash') Splash.start(); else Splash.stop();
-    if (AC.City) { if (name === 'home') { renderHub(); AC.City.start(); } else AC.City.stop(); }
+    if (AC.City) { if (name === 'home') renderHub(); else AC.City.stop(); }
+    if (AC.CityArt && name !== 'home') AC.CityArt.stop();
   }
 
   /* ========================= Giriş ekranı efektleri ===================== */
@@ -123,6 +124,7 @@
 
   /* ============================ Ana menü (hub) ========================== */
   let cityRegion = null, lastRegion = -1;
+  const artFailed = {}; // resmi yüklenemeyen şehirler 3D'ye döner
   function regionLevel(ri) {
     const done = [0, 1, 2].filter((k) => State.profile.campaign.completed['s' + (ri * 3 + k)]).length;
     return Math.max(1, done);
@@ -151,7 +153,16 @@
       dots.appendChild(b);
     });
     const key = `${reg.id}:${lvl}`;
-    if (AC.City && AC.City._key !== key && AC.City.show(reg.id, lvl, `🏰 ${C ? C.city : reg.name} → Harita`)) AC.City._key = key;
+    const Art = AC.CityArt;
+    if (Art && Art.has(reg.id) && !artFailed[key]) {
+      Art.show(reg.id, lvl);
+      if (AC.City) AC.City.stop();
+      if (State.session.screen === 'home') Art.start();
+    } else {
+      if (Art) Art.hide();
+      if (AC.City && AC.City._key !== key && AC.City.show(reg.id, lvl, `🏰 ${C ? C.city : reg.name} → Harita`)) AC.City._key = key;
+      if (AC.City && State.session.screen === 'home') AC.City.start();
+    }
     const st = WorldMap.stage(p.campaign.unlocked);
     $('#arenaSub').textContent = `${st.region.name} · Aşama ${st.label}`;
   }
@@ -823,6 +834,7 @@
     catch (e) { console.error(e); $('#glError').classList.remove('hidden'); }
     try { AC.City.init($('#cityCard'), onCityPick); }
     catch (e) { console.error('Şehir başlatılamadı', e); }
+    if (AC.CityArt) AC.CityArt.init($('#cityCard'), onCityPick, (k, l) => { artFailed[`${k}:${l}`] = true; renderHub(); });
     showScreen('splash');
   }
 

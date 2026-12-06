@@ -54,21 +54,63 @@
         ],
       },
     },
-    molten: { fx: 'embers', spots: { 1: [
-      { x: 50, y: 30, action: 'map', label: '🔥 Büyük Ocak → Harita' },
-      { x: 28, y: 38, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
-      { x: 72, y: 40, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
-    ] } },
-    everwinter: { fx: 'snow', spots: { 1: [
-      { x: 50, y: 30, action: 'map', label: '❄ Buz Kristali → Harita' },
-      { x: 28, y: 38, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
-      { x: 72, y: 40, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
-    ] } },
-    stronghold: { fx: 'snow', spots: { 1: [
-      { x: 50, y: 30, action: 'map', label: '👑 Buz Kalesi → Harita' },
-      { x: 28, y: 38, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
-      { x: 72, y: 40, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
-    ] } },
+    molten: { fx: 'embers', spots: {
+      1: [
+        { x: 50, y: 32, action: 'map', label: '🔥 Büyük Ocak → Harita' },
+        { x: 26.5, y: 29, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 72.5, y: 33, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+      ],
+      2: [
+        { x: 50, y: 33, action: 'map', label: '🔥 Büyük Ocak → Harita' },
+        { x: 26.5, y: 29, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 72.5, y: 33, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 61.3, y: 21, action: 'upgrade', label: '🔮 Büyücü Kulesi → Yükseltme' },
+      ],
+      3: [
+        { x: 50.8, y: 33, action: 'map', label: '🔥 Büyük Ocak → Harita' },
+        { x: 26, y: 30.5, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 72.5, y: 32, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 63.7, y: 22, action: 'upgrade', label: '🔮 Büyücü Kulesi → Yükseltme' },
+      ],
+    } },
+    everwinter: { fx: 'snow', spots: {
+      1: [
+        { x: 50.4, y: 26, action: 'map', label: '❄ Buz Kristali → Harita' },
+        { x: 31, y: 28, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 70.7, y: 30, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+      ],
+      2: [
+        { x: 50.8, y: 29, action: 'map', label: '❄ Buz Kristali → Harita' },
+        { x: 28, y: 28, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 75.8, y: 32, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 58.2, y: 19.5, action: 'upgrade', label: '🔮 Ayaz Kulesi → Yükseltme' },
+      ],
+      3: [
+        { x: 50, y: 26, action: 'map', label: '❄ Buz Kristali → Harita' },
+        { x: 29.7, y: 27, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 73.8, y: 30.5, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 59.4, y: 19.5, action: 'upgrade', label: '🔮 Ayaz Kulesi → Yükseltme' },
+      ],
+    } },
+    stronghold: { fx: 'snow', spots: {
+      1: [
+        { x: 50.4, y: 30.5, action: 'map', label: '👑 Buz Kalesi → Harita' },
+        { x: 26.2, y: 34.7, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 73.8, y: 39, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+      ],
+      2: [
+        { x: 50, y: 28, action: 'map', label: '👑 Buz Kalesi → Harita' },
+        { x: 25.8, y: 36.8, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 75.8, y: 40.3, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 64.5, y: 23.6, action: 'upgrade', label: '🔮 Buz Kulesi → Yükseltme' },
+      ],
+      3: [
+        { x: 50.4, y: 28, action: 'map', label: '👑 Buz Kalesi → Harita' },
+        { x: 25.8, y: 36, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 74.6, y: 41, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 69, y: 24, action: 'upgrade', label: '🔮 Buz Kulesi → Yükseltme' },
+      ],
+    } },
   };
   // Kademe 2 ve 3, kendine özel liste yoksa 1'inkini kullanır + Büyü Kulesi
   const TOWER = { action: 'upgrade', label: '🔮 Büyü Kulesi → Yükseltme' };

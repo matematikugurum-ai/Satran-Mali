@@ -54,6 +54,21 @@
         ],
       },
     },
+    molten: { fx: 'embers', spots: { 1: [
+      { x: 50, y: 30, action: 'map', label: '🔥 Büyük Ocak → Harita' },
+      { x: 28, y: 38, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+      { x: 72, y: 40, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+    ] } },
+    everwinter: { fx: 'snow', spots: { 1: [
+      { x: 50, y: 30, action: 'map', label: '❄ Buz Kristali → Harita' },
+      { x: 28, y: 38, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+      { x: 72, y: 40, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+    ] } },
+    stronghold: { fx: 'snow', spots: { 1: [
+      { x: 50, y: 30, action: 'map', label: '👑 Buz Kalesi → Harita' },
+      { x: 28, y: 38, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+      { x: 72, y: 40, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+    ] } },
   };
   // Kademe 2 ve 3, kendine özel liste yoksa 1'inkini kullanır + Büyü Kulesi
   const TOWER = { action: 'upgrade', label: '🔮 Büyü Kulesi → Yükseltme' };
@@ -99,6 +114,9 @@
 
   /* ----------------------------- parçacıklar ----------------------------- */
   function spawn(w, h, anywhere) {
+    if (fxKind === 'snow') {
+      return { x: Math.random() * w, y: anywhere ? Math.random() * h : -8, vx: (Math.random() - 0.5) * 0.3, vy: 0.4 + Math.random() * 1.1, r: 0.8 + Math.random() * 1.8, ph: Math.random() * 6.28, life: 1 };
+    }
     if (fxKind === 'fireflies') {
       return { x: Math.random() * w, y: h * (0.3 + Math.random() * 0.65), vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.5) * 0.4, r: 1.2 + Math.random() * 2, ph: Math.random() * 6.28, life: 1 };
     }
@@ -124,7 +142,11 @@
     fxCtx.globalCompositeOperation = 'lighter';
     for (const p of parts) {
       let a, col;
-      if (fxKind === 'fireflies') {
+      if (fxKind === 'snow') {
+        p.y += p.vy; p.x += p.vx + Math.sin(t * 0.8 + p.ph) * 0.4;
+        if (p.y > h + 8) Object.assign(p, spawn(w, h, false));
+        a = 0.75; col = '235,245,255';
+      } else if (fxKind === 'fireflies') {
         p.x += p.vx + Math.sin(t + p.ph) * 0.3; p.y += p.vy + Math.cos(t * 0.7 + p.ph) * 0.3;
         if (p.x < 0 || p.x > w || p.y < h * 0.2 || p.y > h) Object.assign(p, spawn(w, h, true));
         a = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2 + p.ph)); col = '200,255,170';

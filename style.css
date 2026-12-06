@@ -249,7 +249,7 @@ body.on-splash main { inset: 0; }
   .hub-icon span { font-size: 22px; }
   .city-card { min-height: 52vh; order: 1; }
   .hub-right { order: 3; min-height: 0; grid-template-rows: 200px auto; }
-  .ab-big { top: 40%; font-size: 54px; }
+  .ab-big { font-size: 54px !important; }
   .ab-sub { bottom: 62px; font-size: 12px; letter-spacing: 2px; }
   .hub-card { min-height: 150px; }
   .hide-sm { display: none; }
@@ -304,7 +304,7 @@ body.on-splash main { inset: 0; }
 .ab-label { color: #ffe3a0; text-shadow: 0 2px 6px #000; }
 .ab-big { font: 900 clamp(46px, 9vh, 86px) Georgia, serif !important; font-style: normal !important; letter-spacing: 3px;
   background: linear-gradient(180deg, #fff6d8 10%, #ffd27a 50%, #d0862a 90%); -webkit-background-clip: text; background-clip: text; color: transparent !important;
-  text-shadow: none !important; filter: drop-shadow(0 4px 0 #3a0a04) drop-shadow(0 0 18px rgba(255,140,40,.7)); top: 52% !important; }
+  text-shadow: none !important; filter: drop-shadow(0 4px 0 #3a0a04) drop-shadow(0 0 18px rgba(255,140,40,.7)); top: 63% !important; }
 .ab-sub { text-shadow: 0 2px 6px #000; }
 .ab-go { background: linear-gradient(180deg, #ffe08a, #d99a2a); border: 1px solid #fff0c0; box-shadow: 0 4px 14px rgba(0,0,0,.5), 0 0 16px rgba(255,190,80,.5); }
 
@@ -316,7 +316,7 @@ body.on-splash main { inset: 0; }
   background:
     linear-gradient(90deg, rgba(4,14,20,.9) 0%, rgba(4,14,20,.55) 45%, rgba(4,14,20,.1) 75%),
     linear-gradient(0deg, rgba(4,14,20,.75), transparent 45%),
-    url("assets/ui/classic.webp") 65% center / cover no-repeat,
+    url("assets/ui/classic.webp") 5% center / cover no-repeat,
     linear-gradient(135deg, #1d6b6a, #0b3a4a) !important;
 }
 .hub-card.puzzle {
@@ -332,10 +332,14 @@ body.on-splash main { inset: 0; }
 /* Kahramanlar / Yükseltme ikonları */
 .hub-icon { position: relative; overflow: hidden; justify-content: flex-end !important; padding: 0 2px 7px; font-size: 9.5px !important; letter-spacing: 0 !important; color: #ffe3a0; text-shadow: 0 1px 4px #000; }
 .hub-icon > span { display: none; }
-#btnHeroes { background: linear-gradient(0deg, rgba(0,0,0,.85), transparent 55%), url("assets/ui/heroes.webp") center / cover no-repeat, linear-gradient(180deg, #1d4f7a, #0f2a52) !important; }
+#btnHeroes { background: linear-gradient(0deg, rgba(0,0,0,.85), transparent 55%), url("assets/ui/heroes.webp") 48% 45% / cover no-repeat, linear-gradient(180deg, #1d4f7a, #0f2a52) !important; }
 #btnUpgrade { background: linear-gradient(0deg, rgba(0,0,0,.85), transparent 55%), url("assets/ui/upgrade.webp") center / cover no-repeat, linear-gradient(180deg, #3d2a7a, #1a0f52) !important; }
 .city-card { border-color: #d9b15a !important; box-shadow: 0 0 0 1px #2a1c05, inset 0 0 0 1px rgba(255,232,170,.28), 0 20px 60px rgba(0,0,0,.6) !important; }
 @media (max-width: 860px) {
   .hub-icon { justify-content: center !important; align-items: flex-end !important; padding: 0 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .arena-banner::after { animation: none; } }
+@media (max-width: 860px) {
+  .ab-big { font-size: 46px !important; top: 47% !important; }
+  .ab-sub { bottom: 58px !important; }
+}

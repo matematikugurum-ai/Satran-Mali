@@ -88,7 +88,82 @@
     }
   }
 
+  /* --- illüstrasyonlu harita (1280×720 resim koordinatları) --- */
+  const ART = {
+    src: 'assets/map/world.webp', w: 1280, h: 720,
+    // her aşamanın resimdeki yol üzerindeki yeri
+    pos: [
+      [150, 425], [232, 368], [312, 350],
+      [420, 268], [468, 196], [448, 132],
+      [560, 345], [686, 412], [812, 418],
+      [985, 310], [925, 242], [838, 162],
+      [960, 432], [1060, 415], [1112, 318],
+    ],
+    // bölge etiketi ve kilit örtüsü merkezi
+    label: [[150, 515], [440, 32], [690, 560], [1000, 60], [1125, 575]],
+    shade: [[165, 390, 190, 175], [450, 170, 180, 150], [690, 440, 200, 170], [950, 170, 200, 150], [1110, 420, 170, 200]],
+  };
+  let artFailed = false;
+
+  function renderArt(container, onSelect) {
+    const p = AC.State.profile;
+    const svg = el('svg', { viewBox: `0 0 ${ART.w} ${ART.h}`, class: 'world-svg art', role: 'img', 'aria-label': 'Arena Seferi haritası' });
+    const defs = el('defs', {}, svg);
+    const f = el('filter', { id: 'shadeBlur', x: '-30%', y: '-30%', width: '160%', height: '160%' }, defs);
+    el('feGaussianBlur', { stdDeviation: 28 }, f);
+    const img = el('image', { href: ART.src, x: 0, y: 0, width: ART.w, height: ART.h, preserveAspectRatio: 'xMidYMid slice' }, svg);
+    img.addEventListener('error', () => { artFailed = true; render(container, onSelect); });
+
+    // kilitli bölgeleri karart
+    REGIONS.forEach((r, ri) => {
+      if (p.campaign.unlocked >= ri * 3) return;
+      const [cx, cy, rx, ry] = ART.shade[ri];
+      el('ellipse', { cx, cy, rx, ry, class: 'art-shade', filter: 'url(#shadeBlur)' }, svg);
+    });
+
+    // bölge adları
+    REGIONS.forEach((r, ri) => {
+      const unlocked = p.campaign.unlocked >= ri * 3;
+      const [x, y] = ART.label[ri];
+      const g = el('g', { class: 'art-label' + (unlocked ? '' : ' locked') }, svg);
+      const txt = `${ri + 1}. ${r.tr}`;
+      const w = txt.length * 11 + 34;
+      el('rect', { x: x - w / 2, y: y - 18, width: w, height: 34, rx: 17, class: 'art-label-bg', stroke: r.color }, g);
+      const t = el('text', { x, y: y + 6, 'text-anchor': 'middle', class: 'art-label-text' }, g);
+      t.textContent = (unlocked ? '' : '🔒 ') + txt;
+    });
+
+    // aşama düğümleri
+    STAGES.forEach((s) => {
+      const unlocked = s.index <= p.campaign.unlocked;
+      const done = !!p.campaign.completed[s.id];
+      const current = unlocked && !done;
+      const g = el('g', { class: 'node art-node' + (unlocked ? ' open' : ' locked') + (done ? ' done' : '') + (current ? ' current' : ''), tabindex: unlocked ? 0 : -1, role: 'button', 'aria-label': `${s.title}${unlocked ? '' : ' (kilitli)'}` }, svg);
+      const [x, y] = ART.pos[s.index];
+      if (current) el('circle', { cx: x, cy: y, r: 30, class: 'node-halo', stroke: s.region.color }, g);
+      el('circle', { cx: x, cy: y, r: 22, class: 'node-ring', stroke: done ? '#ffd56a' : unlocked ? s.region.color : '#5a5f78' }, g);
+      el('circle', { cx: x, cy: y, r: 18, class: 'node-core' }, g);
+      const t = el('text', { x, y: y + 5, 'text-anchor': 'middle', class: 'node-label' }, g);
+      t.textContent = done ? '✓' : unlocked ? s.label : '🔒';
+      if (unlocked) {
+        const go = () => onSelect(s);
+        g.addEventListener('click', go);
+        g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      }
+    });
+
+    container.appendChild(svg);
+    // telefonda harita yatay kayar: güncel aşamayı ortala
+    requestAnimationFrame(() => {
+      if (container.scrollWidth <= container.clientWidth) return;
+      const cur = ART.pos[Math.min(p.campaign.unlocked, 14)][0] / ART.w;
+      container.scrollLeft = Math.max(0, cur * container.scrollWidth - container.clientWidth / 2);
+    });
+  }
+
   function render(container, onSelect) {
+    container.classList.toggle('has-art', !artFailed);
+    if (!artFailed) { container.innerHTML = ''; return renderArt(container, onSelect); }
     container.innerHTML = '';
     const p = AC.State.profile;
     const svg = el('svg', { viewBox: '0 0 1000 600', class: 'world-svg', role: 'img', 'aria-label': 'Arena Seferi haritası' });

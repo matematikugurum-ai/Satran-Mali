@@ -14,9 +14,21 @@
       fx: 'embers',
       spots: {
         1: [
-          { x: 50, y: 42, action: 'map', label: '🏰 Kale → Harita' },
-          { x: 22, y: 58, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
-          { x: 78, y: 58, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+          { x: 54.7, y: 27, action: 'map', label: '🏰 Kale → Harita' },
+          { x: 27, y: 40, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+          { x: 79, y: 41, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        ],
+        2: [
+          { x: 51, y: 27, action: 'map', label: '🏰 Kale → Harita' },
+          { x: 30, y: 39, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+          { x: 75, y: 40, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+          { x: 64, y: 21, action: 'upgrade', label: '🔮 Büyücü Kulesi → Yükseltme' },
+        ],
+        3: [
+          { x: 51.5, y: 27, action: 'map', label: '🏰 Kale → Harita' },
+          { x: 32, y: 38, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+          { x: 75.5, y: 42, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+          { x: 66.5, y: 20, action: 'upgrade', label: '🔮 Büyücü Kulesi → Yükseltme' },
         ],
       },
     },
@@ -24,9 +36,21 @@
       fx: 'fireflies',
       spots: {
         1: [
-          { x: 50, y: 40, action: 'map', label: '🌳 Işık Ağacı → Harita' },
-          { x: 22, y: 60, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
-          { x: 78, y: 60, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+          { x: 50, y: 30, action: 'map', label: '🌳 Işık Ağacı → Harita' },
+          { x: 28.5, y: 36, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+          { x: 69, y: 41, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        ],
+        2: [
+          { x: 49, y: 28, action: 'map', label: '🌳 Işık Ağacı → Harita' },
+          { x: 26.5, y: 35, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+          { x: 75.5, y: 39, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+          { x: 66.5, y: 33, action: 'upgrade', label: '🔮 Büyü Kulesi → Yükseltme' },
+        ],
+        3: [
+          { x: 47, y: 28, action: 'map', label: '🌳 Işık Ağacı → Harita' },
+          { x: 26, y: 33, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+          { x: 80, y: 42, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+          { x: 65, y: 24, action: 'upgrade', label: '🔮 Büyü Kulesi → Yükseltme' },
         ],
       },
     },

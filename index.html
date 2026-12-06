@@ -7,7 +7,7 @@
   <meta name="description" content="Üyeliksiz, tarayıcıda çalışan 3D fantastik savaş satrancı. Klasik, Bulmaca ve Arena Seferi modları." />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body class="on-splash">
   <!-- ============================ HUD ============================ -->
   <header id="hud">
     <button class="brand" id="btnHome" aria-label="Ana menü">
@@ -25,51 +25,76 @@
   </header>
 
   <main>
-    <!-- ========================= ANA MENÜ ======================== -->
-    <section id="screen-home" class="screen active" aria-label="Ana menü">
-      <div class="home-wrap">
-        <h1 class="title">Shahrune</h1>
-        <p class="subtitle">Savaşçı taşlar, büyülü arenalar, adil kurallar.</p>
-        <div class="mode-grid">
-          <article class="mode-card" data-mode="classic">
-            <div class="mode-icon">♔</div>
-            <h2>Klasik</h2>
-            <p>Saf satranç. Yetenek yok, iksir harcanmaz.</p>
-            <div class="seg" role="radiogroup" aria-label="Zorluk">
-              <button class="seg-btn" data-diff="1">Kolay</button>
-              <button class="seg-btn active" data-diff="2">Orta</button>
-              <button class="seg-btn" data-diff="3">Zor</button>
-            </div>
-            <button class="btn primary" id="btnClassic">Oyna</button>
-          </article>
-          <article class="mode-card" data-mode="puzzle">
-            <div class="mode-icon">🧩</div>
-            <h2>Bulmaca</h2>
-            <p>Kolaydan zora mat bulmacaları. Çözdükçe Altın ve İksir kazan.</p>
-            <div class="mode-meta" id="puzzleProgress">0 / 0</div>
-            <button class="btn primary" id="btnPuzzles">Bulmacalar</button>
-          </article>
-          <article class="mode-card featured" data-mode="arena">
-            <div class="mode-icon">⚔️</div>
-            <h2>Arena Seferi</h2>
-            <p>5 bölge, 15 savaş. Özel yetenekler yalnızca burada.</p>
-            <div class="mode-meta" id="campaignProgress">Aşama 1-1</div>
-            <button class="btn primary" id="btnMap">Haritaya Git</button>
-          </article>
+    <!-- ========================= GİRİŞ EKRANI ===================== -->
+    <section id="screen-splash" class="screen active" aria-label="Giriş ekranı">
+      <div class="splash-bg"></div>
+      <canvas id="splashFx" class="splash-fx" aria-hidden="true"></canvas>
+      <div class="splash-shade"></div>
+      <div class="splash-ui">
+        <div class="splash-head">
+          <h1 class="splash-title"><span>Shahrune</span></h1>
+          <p class="splash-tag">Savaşçılar · Büyü · Strateji</p>
         </div>
-        <p class="stats" id="statsLine"></p>
+        <div class="splash-foot">
+          <button id="btnPlay" class="play-btn"><span aria-hidden="true">▶</span> OYNA <span aria-hidden="true">♛</span></button>
+          <p class="splash-note">Üyelik yok · İlerleme tarayıcında saklanır</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================= ANA MENÜ (HUB) =================== -->
+    <section id="screen-home" class="screen" aria-label="Ana menü">
+      <div class="hub">
+        <nav class="hub-left" aria-label="Kısayollar">
+          <button class="hub-icon" id="btnHeroes"><span aria-hidden="true">🛡</span>Kahramanlar</button>
+          <button class="hub-icon" id="btnUpgrade"><span aria-hidden="true">🔮</span>Yükseltme</button>
+        </nav>
+
+        <div class="city-card" id="cityCard">
+          <div class="city-head">
+            <h2 id="cityName">Şehir</h2>
+            <p id="cityMeta"></p>
+            <div class="city-stars" id="cityStars"></div>
+          </div>
+          <div class="city-foot">
+            <button class="btn-white" id="btnMap">Haritaya Git</button>
+            <div class="city-dots" id="cityDots" role="tablist" aria-label="Bölge şehirleri"></div>
+          </div>
+        </div>
+
+        <div class="hub-right">
+          <button class="arena-banner" id="arenaBanner">
+            <span class="ab-label">ARENA SEFERİ</span>
+            <span class="ab-big">SAVAŞ</span>
+            <span class="ab-sub" id="arenaSub">—</span>
+            <span class="ab-go">BAŞLA ▶</span>
+          </button>
+          <div class="hub-cards">
+            <div class="hub-card classic">
+              <h3>KLASİK</h3>
+              <p>Saf satranç · yetenek yok</p>
+              <div class="seg" role="radiogroup" aria-label="Zorluk">
+                <button class="seg-btn" data-diff="1">Kolay</button>
+                <button class="seg-btn active" data-diff="2">Orta</button>
+                <button class="seg-btn" data-diff="3">Zor</button>
+              </div>
+              <button class="card-go" id="btnClassic">Oyna</button>
+              <span class="card-ic" aria-hidden="true">♔</span>
+            </div>
+            <button class="hub-card puzzle" id="btnPuzzles">
+              <h3>BULMACA</h3>
+              <p id="puzzleProgress">0 / 0</p>
+              <span class="card-ic" aria-hidden="true">🧩</span>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- ========================== HARİTA ========================== -->
     <section id="screen-map" class="screen" aria-label="Dünya haritası">
       <div class="map-toolbar">
-        <button class="btn ghost" data-go="home">← Menü</button>
-        <div class="map-actions">
-          <button class="btn" id="btnHeroes">🛡 Heroes</button>
-          <button class="btn" id="btnUpgrade">⬆ Upgrade</button>
-          <button class="btn" id="btnGallery">🧩 Gallery / Puzzles</button>
-        </div>
+        <button class="btn ghost" data-go="home">← Ana Menü</button>
       </div>
       <div id="worldMap" class="world-map"></div>
       <p class="map-hint">Açık bir aşamaya dokun. Her bölge arenanın zeminini, ışığını ve atmosferini değiştirir.</p>
@@ -133,6 +158,8 @@
   <script src="worldMap.js"></script>
   <script src="puzzles.js"></script>
   <script src="scene3D.js"></script>
+  <script src="city3D.js"></script>
+  <script src="cityArt.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

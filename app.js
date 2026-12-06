@@ -85,6 +85,81 @@
     State.setSession({ screen: name }, 'screen');
     if (name === 'map') WorldMap.render($('#worldMap'), (st) => { Audio.play('click'); startArena(st.index); });
     if (name === 'game') requestAnimationFrame(() => AC.Scene.resize());
+    document.body.classList.toggle('on-splash', name === 'splash');
+    if (name === 'splash') Splash.start(); else Splash.stop();
+    if (AC.City) { if (name === 'home') { renderHub(); AC.City.start(); } else AC.City.stop(); }
+  }
+
+  /* ========================= Giriş ekranı efektleri ===================== */
+  const Splash = {
+    raf: 0, parts: [], fitted: false,
+    start() {
+      const c = $('#splashFx'); if (!c) return;
+      const ctx = c.getContext('2d');
+      const fit = () => { const k = Math.min(window.devicePixelRatio || 1, 2); c.width = c.clientWidth * k; c.height = c.clientHeight * k; };
+      fit();
+      if (!this.fitted) { window.addEventListener('resize', fit); this.fitted = true; }
+      this.parts = Array.from({ length: 140 }, () => this.spawn(c, true));
+      const step = () => {
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.globalCompositeOperation = 'lighter';
+        for (const p of this.parts) {
+          p.y -= p.vy; p.x += Math.sin((p.y + p.ph) / 40) * 0.6 + p.vx; p.life -= 0.003;
+          if (p.y < -10 || p.life <= 0) Object.assign(p, this.spawn(c, false));
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3);
+          g.addColorStop(0, `rgba(255,${180 + p.hue},90,${p.life})`);
+          g.addColorStop(1, 'rgba(255,90,20,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3, 0, Math.PI * 2); ctx.fill();
+        }
+        this.raf = requestAnimationFrame(step);
+      };
+      cancelAnimationFrame(this.raf); step();
+    },
+    spawn(c, anywhere) {
+      return { x: Math.random() * c.width, y: anywhere ? Math.random() * c.height : c.height + 10, vy: 0.6 + Math.random() * 1.8, vx: (Math.random() - 0.5) * 0.4, r: 1 + Math.random() * 2.4, ph: Math.random() * 500, hue: Math.floor(Math.random() * 60), life: 0.5 + Math.random() * 0.5 };
+    },
+    stop() { cancelAnimationFrame(this.raf); },
+  };
+
+  /* ============================ Ana menü (hub) ========================== */
+  let cityRegion = null, lastRegion = -1;
+  function regionLevel(ri) {
+    const done = [0, 1, 2].filter((k) => State.profile.campaign.completed['s' + (ri * 3 + k)]).length;
+    return Math.max(1, done);
+  }
+  function currentRegionIndex() { return Math.floor(State.profile.campaign.unlocked / 3); }
+  function renderHub() {
+    const p = State.profile;
+    const cur = currentRegionIndex();
+    if (cityRegion === null || cityRegion > cur || cur !== lastRegion) cityRegion = cur; // yeni bölge açılınca şehir oraya geçer
+    lastRegion = cur;
+    const reg = WorldMap.REGIONS[cityRegion];
+    const C = AC.City && AC.City.CITIES[reg.id];
+    const lvl = regionLevel(cityRegion);
+    $('#cityName').textContent = C ? C.city : reg.name;
+    $('#cityMeta').textContent = `${reg.name} · Şehir seviyesi ${lvl}/3`;
+    $('#cityStars').innerHTML = [1, 2, 3].map((i) => `<i class="${i <= lvl ? 'on' : ''}"></i>`).join('');
+    const dots = $('#cityDots');
+    dots.innerHTML = '';
+    WorldMap.REGIONS.forEach((r, i) => {
+      const b = document.createElement('button');
+      b.className = i === cityRegion ? 'on' : '';
+      b.disabled = i > cur;
+      b.title = i > cur ? `${r.name} (kilitli)` : r.name;
+      b.setAttribute('aria-label', b.title);
+      b.onclick = () => { cityRegion = i; Audio.play('click'); renderHub(); };
+      dots.appendChild(b);
+    });
+    const key = `${reg.id}:${lvl}`;
+    if (AC.City && AC.City._key !== key && AC.City.show(reg.id, lvl, `🏰 ${C ? C.city : reg.name} → Harita`)) AC.City._key = key;
+    const st = WorldMap.stage(p.campaign.unlocked);
+    $('#arenaSub').textContent = `${st.region.name} · Aşama ${st.label}`;
+  }
+  function onCityPick(action) {
+    if (action === 'heroes') openHeroes();
+    else if (action === 'upgrade') openUpgrades();
+    else if (action === 'puzzles') openPuzzles();
+    else { showScreen('map'); renderHUD(); }
   }
 
   /* ================================ HUD ================================== */
@@ -107,11 +182,10 @@
       else if (s.mode === 'arena') { const st = WorldMap.stage(s.stageIndex); chip = `Arena · ${st.region.name} ${st.label}`; }
     }
     $('#modeChip').textContent = chip;
+    $('#modeChip').hidden = s.screen === 'home';
     const solved = Object.keys(p.puzzles.solved).length;
     $('#puzzleProgress').textContent = `${solved} / ${Puzzles.LIST.length} çözüldü`;
-    const st = WorldMap.stage(p.campaign.unlocked);
-    $('#campaignProgress').textContent = `Sıradaki: ${st.region.name} ${st.label}`;
-    $('#statsLine').textContent = `Galibiyet ${p.stats.wins} · Mağlubiyet ${p.stats.losses} · Beraberlik ${p.stats.draws}`;
+    if (s.screen === 'home') renderHub();
   }
 
   /* ============================ Maç durumu =============================== */
@@ -693,7 +767,8 @@
     $$('.seg-btn').forEach((b) => (b.onclick = () => { diff = +b.dataset.diff; $$('.seg-btn').forEach((x) => x.classList.toggle('active', x === b)); Audio.play('click'); }));
     $('#btnClassic').onclick = () => { Audio.play('click'); startClassic(diff); };
     $('#btnPuzzles').onclick = () => { Audio.play('click'); openPuzzles(); };
-    $('#btnGallery').onclick = () => { Audio.play('click'); openPuzzles(); };
+    $('#btnPlay').onclick = () => { Audio.ensure(); Audio.play('ability'); showScreen('home'); renderHUD(); };
+    $('#arenaBanner').onclick = () => { Audio.play('click'); startArena(State.profile.campaign.unlocked); };
     $('#btnMap').onclick = () => { Audio.play('click'); showScreen('map'); renderHUD(); };
     $('#btnHeroes').onclick = () => { Audio.play('click'); openHeroes(); };
     $('#btnUpgrade').onclick = () => { Audio.play('click'); openUpgrades(); };
@@ -740,11 +815,15 @@
     renderHUD();
     if (!window.Chess || !window.THREE) {
       toast('Kütüphaneler yüklenemedi (internet bağlantısını kontrol edin).', 'err');
-      $$('.mode-card .btn.primary').forEach((b) => (b.disabled = true));
+      $$('#btnClassic, #arenaBanner').forEach((b) => (b.disabled = true));
+      showScreen('splash');
       return;
     }
     try { AC.Scene.init($('#stage3d'), onSquare); }
     catch (e) { console.error(e); $('#glError').classList.remove('hidden'); }
+    try { AC.City.init($('#cityCard'), onCityPick); }
+    catch (e) { console.error('Şehir başlatılamadı', e); }
+    showScreen('splash');
   }
 
   AC.App = { G, startClassic, startArena, startPuzzle, toast, onSquare, useAbility };

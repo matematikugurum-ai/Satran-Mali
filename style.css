@@ -165,7 +165,7 @@ body.on-splash main { inset: 0; }
   background: linear-gradient(180deg, #fff6c8 0%, #ffd56a 32%, #e08a1e 62%, #7a2a08 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 16px rgba(255,120,30,.75)) drop-shadow(0 4px 0 #2a0a02) drop-shadow(0 10px 20px rgba(0,0,0,.85)); animation: glow 3s ease-in-out infinite; }
 .splash-title small { display: block; font-size: clamp(16px, 4vh, 34px); letter-spacing: 12px; }
-.splash-title span { display: block; font-size: clamp(46px, 12vh, 128px); }
+.splash-title span { display: block; font-size: clamp(40px, min(12vh, 18vw), 128px); }
 @keyframes glow { 50% { filter: drop-shadow(0 0 26px rgba(255,140,40,.95)) drop-shadow(0 4px 0 #2a0a02) drop-shadow(0 10px 20px rgba(0,0,0,.85)); } }
 .splash-tag { margin: 1vh 0 0; letter-spacing: 6px; font-size: clamp(11px, 1.9vh, 16px); color: #f3d9a0; text-transform: uppercase; text-shadow: 0 2px 6px #000; }
 .play-btn { position: relative; padding: clamp(12px, 2.2vh, 22px) clamp(40px, 10vh, 110px); font: 900 clamp(24px, 5vh, 46px) Georgia, serif; letter-spacing: 4px; color: #ffe9a8;
@@ -357,3 +357,28 @@ body.on-home .hud-right .res { display: none; }
   .hub-wallet { display: none; }
   body.on-home .hud-right .res { display: inline-flex; }
 }
+
+/* ---------------- İllüstrasyonlu dünya haritası ---------------- */
+#screen-map { background: radial-gradient(1200px 700px at 50% 40%, #13204f 0%, #070b22 70%) !important; }
+.world-map.has-art { width: min(1280px, 100%, (100vh - var(--hud-h) - 110px) * 16 / 9); aspect-ratio: 16 / 9; flex: none; min-height: 0; display: block; overflow-x: auto; overflow-y: hidden; border-radius: 22px;
+  border: 2px solid #d9b15a; box-shadow: 0 0 0 1px #2a1c05, inset 0 0 0 1px rgba(255,232,170,.28), 0 20px 60px rgba(0,0,0,.6); background: #0a0e24; scrollbar-width: thin; }
+.world-map.has-art .world-svg { display: block; width: 100%; height: 100%; max-height: none; }
+.art-shade { fill: rgba(3,5,16,.72); pointer-events: none; }
+.art-label-bg { fill: rgba(10,8,4,.78); stroke-width: 1.5; }
+.art-label-text { fill: #ffe9a8; font: 700 19px Georgia, serif; letter-spacing: .5px; }
+.art-label.locked .art-label-bg { stroke: #5a5f78 !important; }
+.art-label.locked .art-label-text { fill: #9aa0bb; }
+.art-node .node-core { fill: rgba(12,10,6,.85); }
+.art-node.open .node-core { fill: #2a1c05; }
+.art-node.done .node-core { fill: #4a3208; }
+.art-node.locked .node-core { fill: rgba(20,22,36,.85); }
+.art-node .node-ring { stroke-width: 3.5; filter: drop-shadow(0 0 6px rgba(0,0,0,.9)); }
+.art-node.open:not(.current) .node-ring { animation: none; }
+.art-node .node-label { font-size: 14px; }
+.node-halo { fill: none; stroke-width: 3; opacity: .8; transform-box: fill-box; transform-origin: center; animation: halo 1.8s ease-out infinite; }
+@keyframes halo { 0% { transform: scale(.75); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (max-width: 860px) {
+  .world-map.has-art .world-svg { width: auto; height: 100%; min-width: 760px; }
+  .world-map.has-art { width: 100%; aspect-ratio: auto; height: max(320px, calc(100dvh - var(--hud-h) - 150px)); }
+}
+@media (prefers-reduced-motion: reduce) { .node-halo { animation: none; } }

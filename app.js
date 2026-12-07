@@ -755,7 +755,7 @@
 
   const HERO_TAG = { classic: 'Fildişi ve altın', ember: 'Volkan ve kor', frost: 'Buz ve kristal', arcane: 'Gölge ve büyü' };
   /** Lejyon asker illüstrasyonu olan kahramanlar (assets/heroes/soldier-{id}.webp) */
-  const SOLDIER_ART = ['classic', 'ember', 'frost'];
+  const SOLDIER_ART = ['classic', 'ember', 'frost', 'arcane'];
   function openHeroes() {
     const H = AC.Scene.HEROES;
     const p = State.profile;

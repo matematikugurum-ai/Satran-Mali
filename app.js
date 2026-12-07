@@ -92,6 +92,12 @@
     if (name === 'splash') Splash.start(); else Splash.stop();
     if (AC.City) { if (name === 'home') renderHub(); else AC.City.stop(); }
     if (AC.CityArt && name !== 'home') AC.CityArt.stop();
+    if (AC.Tour && (name === 'home' || name === 'map')) AC.Tour.auto(name, name === 'home' ? 900 : 600);
+  }
+  function tourNames() {
+    const scr = State.session.screen;
+    if (scr === 'game') return ['game', G.mode === 'arena' ? 'arena' : G.mode === 'puzzle' ? 'puzzle' : null].filter(Boolean);
+    return scr === 'home' || scr === 'map' ? [scr] : [];
   }
 
   /* ========================= Giriş ekranı efektleri ===================== */
@@ -245,6 +251,7 @@
     $('#picker').classList.add('hidden');
     renderHUD();
     startPlayerTurn(true);
+    if (AC.Tour) AC.Tour.auto(tourNames(), 900);
   }
 
   function startClassic(diff) {
@@ -747,21 +754,25 @@
   }
 
   const HERO_TAG = { classic: 'Fildişi ve altın', ember: 'Volkan ve kor', frost: 'Buz ve kristal', arcane: 'Gölge ve büyü' };
+  /** Lejyon asker illüstrasyonu olan kahramanlar (assets/heroes/soldier-{id}.webp) */
+  const SOLDIER_ART = ['classic', 'ember', 'frost'];
   function openHeroes() {
     const H = AC.Scene.HEROES;
     const p = State.profile;
     const hex = (n) => '#' + n.toString(16).padStart(6, '0');
-    let html = '<h2>🛡 Kahramanlar</h2><p class="sub">Ordunun görünümünü seç. Taşları sürükleyerek kendi etrafında çevirebilirsin. Temalar yalnızca görseldir; oyun dengesini etkilemez.</p><div class="hero-grid">';
+    let html = '<h2>🛡 Kahramanlar</h2><p class="sub">Ordunun görünümünü seç. "Tahtada" ile lejyonun taşlarını görüp sürükleyerek çevirebilirsin. Temalar yalnızca görseldir; oyun dengesini etkilemez.</p><div class="hero-grid">';
     for (const id of State.HERO_IDS) {
       const h = H[id];
       const owned = p.heroes.owned.includes(id);
       const active = p.heroes.active === id;
       const state = active ? '✓ Aktif' : owned ? 'Sahipsin' : `${h.price} 🪙`;
-      html += `<div class="hero-card ${active ? 'active' : ''} ${owned ? '' : 'locked'}" data-card="${id}">
+      html += `<div class="hero-card ${active ? 'active' : ''} ${owned ? '' : 'locked'} ${SOLDIER_ART.includes(id) ? '' : 'no-soldier show-board'}" data-card="${id}">
         <div class="hc-bg" style="background-image:url('assets/heroes/${id}.webp')"></div>
         <canvas class="hc-3d" aria-label="${esc(h.name)} 3D önizleme"></canvas>
+        ${SOLDIER_ART.includes(id) ? `<img class="hc-soldier" src="assets/heroes/soldier-${id}.webp" alt="${esc(h.name)} askeri" draggable="false" />` : ''}
         <div class="hc-top"><h4>${esc(h.name)}</h4><p>${HERO_TAG[id] || ''}</p>
           <div class="swatches"><i style="background:${hex(h.w.main)}"></i><i style="background:${hex(h.w.acc)}"></i><i style="background:${hex(h.b.main)}"></i><i style="background:${hex(h.b.acc)}"></i></div></div>
+        <button class="hc-view" type="button" data-view title="Asker ile tahtadaki taşlar arasında geç">♟ Tahtada</button>
         <div class="hc-rot" aria-hidden="true">⟲ Çevir</div>
         <div class="hc-foot"><span class="hc-state">${state}</span>
           <button class="btn sm ${active ? '' : 'primary'}" data-hero="${id}" ${active ? 'disabled' : ''}>${active ? 'Seçili' : owned ? 'Seç' : 'Satın Al'}</button></div>
@@ -781,6 +792,13 @@
         applyHeroes();
         openHeroes();
       }));
+      b.querySelectorAll('.hero-card').forEach((c) => {
+        const btn = c.querySelector('[data-view]');
+        const setView = (board) => { c.classList.toggle('show-board', board); btn.textContent = board ? '⚔ Asker' : '♟ Tahtada'; };
+        btn.onclick = () => { Audio.play('click'); setView(!c.classList.contains('show-board')); };
+        const img = c.querySelector('.hc-soldier');
+        if (img) img.onerror = () => { img.remove(); c.classList.add('no-soldier'); setView(true); };
+      });
       if (AC.Showcase) {
         const ok = AC.Showcase.mount([...b.querySelectorAll('.hero-card')].map((c) => ({ canvas: c.querySelector('.hc-3d'), hero: c.dataset.card })));
         if (!ok) b.querySelectorAll('.hc-rot').forEach((r) => r.remove());
@@ -897,6 +915,7 @@
       if (State.session.screen === 'game' && !G.over && !confirm('Maçtan çıkılsın mı? (Kayıp sayılmaz)')) return;
       G.over = true; G.token++; showScreen('home'); renderHUD();
     };
+    $('#btnHelp').onclick = () => { const n = tourNames(); if (!n.length || !AC.Tour.start(n, true)) toast('Rehber ana menü, harita ve maç ekranlarında açılır.'); };
     $('#btnSound').onclick = () => { State.update((p) => { p.settings.sound = !p.settings.sound; }, 'settings'); Audio.play('click'); };
     $('#btnBackup').onclick = backup;
     $('#btnRestore').onclick = () => $('#fileInput').click();

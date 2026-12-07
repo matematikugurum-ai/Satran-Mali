@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="assets/ui/king-mark.png" />
   <title>Shahrune — 3D Fantastik Savaş Satrancı</title>
   <meta name="description" content="Üyeliksiz, tarayıcıda çalışan 3D fantastik savaş satrancı. Klasik, Bulmaca ve Arena Seferi modları." />
   <link rel="stylesheet" href="style.css" />
@@ -11,7 +12,7 @@
   <!-- ============================ HUD ============================ -->
   <header id="hud">
     <button class="brand" id="btnHome" aria-label="Ana menü">
-      <span class="brand-mark">♞</span><span class="brand-text">Shahrune</span>
+      <img class="brand-mark" src="assets/ui/king-mark.png" alt="" width="34" height="34" /><span class="brand-text">Shahrune</span>
     </button>
     <div id="modeChip" class="chip">Ana Menü</div>
     <div class="hud-right">
@@ -135,8 +136,8 @@
           <ol id="moveList" class="move-list"></ol>
         </div>
         <div class="row panel-actions">
-          <button class="btn sm ghost" id="btnCam" title="Kamerayı sıfırla">🎥 Kamera</button>
-          <button class="btn sm danger" id="btnLeave">Çık</button>
+          <button class="btn ghost act-btn" id="btnCam" title="Kamerayı tahtaya ortala">🎯 Ortala</button>
+          <button class="btn primary act-btn" id="btnUndo" title="Son hamleni ve rakibin cevabını geri al">↶ Geri Al</button>
         </div>
       </aside>
     </section>
@@ -164,6 +165,7 @@
   <script src="scene3D.js"></script>
   <script src="city3D.js"></script>
   <script src="cityArt.js"></script>
+  <script src="heroShowcase.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

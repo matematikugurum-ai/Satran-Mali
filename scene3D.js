@@ -762,8 +762,26 @@
     renderer.render(scene, camera);
   }
 
+  /** Kahraman vitrini: lejyonun 3D taş grubunu döndürür (sahneye eklenmez) */
+  function buildShowcase(hero, layout) {
+    THREE = THREE || window.THREE;
+    const prev = heroId;
+    heroId = HEROES[hero] ? hero : 'classic';
+    const g = new THREE.Group();
+    try {
+      for (const [type, color, x, z, ry, s] of layout) {
+        const pc = buildPiece({ id: 'show-' + type + x, type, color });
+        pc.position.set(x, 0, z);
+        pc.rotation.y = ry;
+        pc.scale.setScalar(s || 1);
+        g.add(pc);
+      }
+    } finally { heroId = prev; }
+    return g;
+  }
+
   AC.Scene = {
-    THEMES, HEROES, init, setTheme, setHeroes, setupPieces, addPiece, animateMove, animateShieldBlock, spawnPiece,
+    THEMES, HEROES, init, buildShowcase, setTheme, setHeroes, setupPieces, addPiece, animateMove, animateShieldBlock, spawnPiece,
     showSelection, clearMarkers, setLastMove, setCheck, setSeals, setShield, setArrows, setHint, resetFx, resetCamera, wait, resize,
   };
 })();

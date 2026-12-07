@@ -123,22 +123,39 @@
         mesh(new THREE.BoxGeometry(0.09, 0.1, 0.09), M.sec, Math.cos(a) * 0.15, 0.93, Math.sin(a) * 0.15, g);
       }
     },
-    // At: süvari
+    // At: binicisiz savaş atı (önden bakınca piyondan net ayrılsın diye uzun boyun, yele ve kulaklar)
     n(g, M) {
       base(g, M, 0.34);
-      for (const [x, z] of [[-0.09, 0.14], [0.09, 0.14], [-0.09, -0.14], [0.09, -0.14]])
-        mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.26, 6), M.sec, x, 0.21, z, g);
-      mesh(new THREE.BoxGeometry(0.24, 0.2, 0.44), M.sec, 0, 0.42, 0, g);
-      const neck = mesh(new THREE.BoxGeometry(0.14, 0.26, 0.12), M.sec, 0, 0.58, 0.2, g); neck.rotation.x = 0.5;
-      const head = mesh(new THREE.BoxGeometry(0.13, 0.12, 0.24), M.sec, 0, 0.69, 0.31, g); head.rotation.x = 0.25;
-      mesh(new THREE.BoxGeometry(0.135, 0.05, 0.1), M.metal, 0, 0.73, 0.3, g);
-      for (const s of [-1, 1]) mesh(new THREE.ConeGeometry(0.025, 0.07, 5), M.sec, s * 0.04, 0.78, 0.24, g);
-      const tail = mesh(new THREE.ConeGeometry(0.04, 0.2, 6), M.metal, 0, 0.4, -0.27, g); tail.rotation.x = -2.4;
-      mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.24, 12), M.main, 0, 0.64, -0.03, g);
-      mesh(new THREE.SphereGeometry(0.07, 12, 10), M.skin, 0, 0.82, -0.02, g);
-      helmet(g, M, 0.84, 0.08);
-      const lance = mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.8, 6), M.metal, 0.13, 0.75, 0.12, g); lance.rotation.x = 1.0;
-      mesh(new THREE.ConeGeometry(0.03, 0.09, 6), M.glow, 0.13, 0.96, 0.45, g).rotation.x = 1.0;
+      // bacaklar ve toynaklar
+      for (const [x, z] of [[-0.085, 0.13], [0.085, 0.13], [-0.085, -0.13], [0.085, -0.13]]) {
+        mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.26, 7), M.sec, x, 0.21, z, g);
+        mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.04, 7), M.metal, x, 0.09, z, g);
+      }
+      // gövde ve zırhlı eyer örtüsü
+      const body = mesh(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.12, 0.26, 6, 12) : new THREE.BoxGeometry(0.24, 0.22, 0.46), M.sec, 0, 0.42, 0, g);
+      if (THREE.CapsuleGeometry) body.rotation.x = Math.PI / 2;
+      mesh(new THREE.BoxGeometry(0.27, 0.06, 0.24), M.main, 0, 0.53, -0.02, g);
+      mesh(new THREE.BoxGeometry(0.28, 0.025, 0.25), M.metal, 0, 0.56, -0.02, g);
+      // boyun: yukarı ve öne
+      const neck = mesh(new THREE.CylinderGeometry(0.065, 0.1, 0.36, 10), M.sec, 0, 0.66, 0.17, g); neck.rotation.x = 0.55;
+      // baş: uzun burunlu
+      const head = new THREE.Group(); head.position.set(0, 0.84, 0.27); head.rotation.x = 0.95; g.add(head);
+      mesh(new THREE.BoxGeometry(0.11, 0.24, 0.13), M.sec, 0, -0.04, 0, head);
+      mesh(new THREE.BoxGeometry(0.095, 0.1, 0.11), M.sec, 0, -0.18, 0.015, head);           // burun
+      mesh(new THREE.BoxGeometry(0.115, 0.03, 0.14), M.metal, 0, 0.0, 0.0, head);             // dizgin bandı
+      for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.018, 8, 6), M.glow, s * 0.058, -0.02, 0.04, head); // gözler
+      for (const s of [-1, 1]) { const ear = mesh(new THREE.ConeGeometry(0.026, 0.09, 5), M.sec, s * 0.035, 0.11, -0.03, head); ear.rotation.x = -0.35; }
+      // alın zırhı (şampron) ve tepelik
+      mesh(new THREE.BoxGeometry(0.07, 0.14, 0.02), M.metal, 0, -0.05, 0.068, head);
+      mesh(new THREE.ConeGeometry(0.02, 0.08, 6), M.glow, 0, 0.06, 0.07, head).rotation.x = 0.6;
+      // yele: boyun boyunca
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        const m = mesh(new THREE.BoxGeometry(0.035, 0.08, 0.05), M.metal, 0, 0.55 + t * 0.34, 0.07 + t * 0.19, g);
+        m.rotation.x = 0.55;
+      }
+      // kuyruk
+      const tail = mesh(new THREE.ConeGeometry(0.045, 0.26, 7), M.metal, 0, 0.38, -0.3, g); tail.rotation.x = -2.5;
     },
     // Fil: büyücü
     b(g, M) {
@@ -780,8 +797,15 @@
     return g;
   }
 
+  /** Test/denetim: her taşın sahnedeki karesi ve konumu */
+  function pieceSquares() {
+    const out = {};
+    for (const id in pieceMeshes) { const g = pieceMeshes[id]; out[id] = { sq: g.userData.sq, x: +g.position.x.toFixed(2), z: +g.position.z.toFixed(2) }; }
+    return out;
+  }
+
   AC.Scene = {
-    THEMES, HEROES, init, buildShowcase, setTheme, setHeroes, setupPieces, addPiece, animateMove, animateShieldBlock, spawnPiece,
+    THEMES, HEROES, init, buildShowcase, pieceSquares, setTheme, setHeroes, setupPieces, addPiece, animateMove, animateShieldBlock, spawnPiece,
     showSelection, clearMarkers, setLastMove, setCheck, setSeals, setShield, setArrows, setHint, resetFx, resetCamera, wait, resize,
   };
 })();

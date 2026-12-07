@@ -72,12 +72,14 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (t.className = 'toast'), 2600);
   }
-  function openModal(html, onMount) {
+  function openModal(html, onMount, opts = {}) {
+    if (AC.Showcase) AC.Showcase.stop();
+    $('.modal-card').classList.toggle('wide', !!opts.wide);
     $('#modalBody').innerHTML = html;
     $('#modal').classList.remove('hidden');
     if (onMount) onMount($('#modalBody'));
   }
-  function closeModal() { $('#modal').classList.add('hidden'); }
+  function closeModal() { $('#modal').classList.add('hidden'); if (AC.Showcase) AC.Showcase.stop(); }
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function showScreen(name) {
@@ -214,6 +216,7 @@
     ai: { depth: 2, noise: 30 },
     puzzleSnap: null,
     token: 0,       // maç kimliği: eski maçın gecikmeli işlemleri yeni maça karışmasın
+    history: [],    // Geri Al: her oyuncu turunun başındaki durum
   };
   const playerColor = 'w';
   const aiColor = 'b';
@@ -227,6 +230,7 @@
     G.M = mode === 'arena' ? Abilities.createMatchState() : null;
     G.captured = G.M ? G.M.captured : { w: [], b: [] };
     G.ai = ai || G.ai;
+    G.history = [];
     Engine.newGame(fen);
     showScreen('game');
     const S = AC.Scene;
@@ -329,7 +333,38 @@
     G.busy = false;
     if (Engine.inCheck()) { setStatus('Şah! Kralını koru.', 'warn'); Audio.play('check'); }
     else setStatus(G.mode === 'puzzle' ? `Beyaz oynar ve ${G.run.movesLeft} hamlede mat eder.` : 'Sıra sende.', 'turn-you');
+    if (G.mode !== 'puzzle') {
+      G.history.push({ snap: Engine.snapshot(), M: G.M ? JSON.parse(JSON.stringify(G.M)) : null, captured: JSON.parse(JSON.stringify(G.captured)), potions: State.profile.potions });
+      if (G.history.length > 60) G.history.shift();
+    }
     refreshPanel();
+    updateUndo();
+  }
+
+  /* Geri Al: oyuncunun son hamlesini ve rakibin cevabını geri alır (maç devam eder) */
+  function updateUndo() {
+    const b = $('#btnUndo'); if (!b) return;
+    b.disabled = G.mode === 'puzzle' || G.over || G.busy || G.history.length < 2;
+  }
+  function undoMove() {
+    if (G.mode === 'puzzle') { toast('Bulmacada "Baştan" düğmesini kullan.'); return; }
+    if (G.over || G.busy) return;
+    if (G.history.length < 2) { toast('Geri alınacak hamle yok.'); return; }
+    G.token++; // bekleyen animasyon/AI işlemleri iptal
+    G.history.pop();
+    const h = G.history.pop();
+    Engine.restore(h.snap);
+    if (G.M) { G.M = JSON.parse(JSON.stringify(h.M)); G.M.targeting = null; G.captured = G.M.captured; }
+    if (G.M && State.profile.potions < h.potions) State.update((pp) => { pp.potions = h.potions; }, 'undo'); // geri alınan yeteneğin iksiri iade
+    else G.captured = JSON.parse(JSON.stringify(h.captured));
+    deselect();
+    const S = AC.Scene;
+    S.setupPieces(Engine.pieces());
+    S.setLastMove(null); S.setArrows([]); S.setHint(null);
+    if (G.M) { S.setSeals(G.M.seals); for (const id in G.M.shields) S.setShield(id, true); }
+    Audio.play('click');
+    toast('Hamle geri alındı.');
+    startPlayerTurn(true);
   }
 
   function deselect() { G.selected = null; G.legal = []; AC.Scene.clearMarkers(); }
@@ -361,6 +396,7 @@
 
   async function doPlayerMove(m) {
     G.busy = true;
+    updateUndo();
     deselect();
     AC.Scene.setArrows([]);
     AC.Scene.setHint(null);
@@ -401,6 +437,7 @@
     const tok = G.token;
     const alive = () => tok === G.token && !G.over && Engine.turn() === aiColor;
     G.busy = true;
+    updateUndo();
     setStatus('Rakip düşünüyor…');
     refreshPanel();
     await AC.Scene.wait(280);
@@ -444,6 +481,7 @@
     if (!r) return false;
     G.over = true; G.busy = false;
     refreshPanel();
+    updateUndo();
     const outcome = r.winner === playerColor ? 'win' : r.winner ? 'loss' : 'draw';
     const tok = G.token;
     const ctx = { mode: G.mode, stageIndex: State.session.stageIndex, difficulty: State.session.difficulty };
@@ -708,32 +746,46 @@
     openModal(html, (b) => b.querySelectorAll('[data-pz]').forEach((x) => (x.onclick = () => { closeModal(); startPuzzle(x.dataset.pz); })));
   }
 
+  const HERO_TAG = { classic: 'Fildişi ve altın', ember: 'Volkan ve kor', frost: 'Buz ve kristal', arcane: 'Gölge ve büyü' };
   function openHeroes() {
     const H = AC.Scene.HEROES;
     const p = State.profile;
     const hex = (n) => '#' + n.toString(16).padStart(6, '0');
-    let html = '<h2>🛡 Heroes</h2><p class="sub">Ordunun görünümünü seç. Temalar yalnızca görseldir; oyun dengesini etkilemez.</p><div class="list">';
+    let html = '<h2>🛡 Kahramanlar</h2><p class="sub">Ordunun görünümünü seç. Taşları sürükleyerek kendi etrafında çevirebilirsin. Temalar yalnızca görseldir; oyun dengesini etkilemez.</p><div class="hero-grid">';
     for (const id of State.HERO_IDS) {
       const h = H[id];
       const owned = p.heroes.owned.includes(id);
       const active = p.heroes.active === id;
-      html += `<div class="item"><div class="swatches"><i style="background:${hex(h.w.main)}"></i><i style="background:${hex(h.w.acc)}"></i><i style="background:${hex(h.b.main)}"></i><i style="background:${hex(h.b.acc)}"></i></div>
-        <div class="grow"><h4>${esc(h.name)}</h4><p>${owned ? (active ? 'Aktif' : 'Sahipsin') : h.price + ' 🪙'}</p></div>
-        <button class="btn sm ${active ? '' : 'primary'}" data-hero="${id}" ${active ? 'disabled' : ''}>${active ? 'Seçili' : owned ? 'Seç' : 'Satın Al'}</button></div>`;
+      const state = active ? '✓ Aktif' : owned ? 'Sahipsin' : `${h.price} 🪙`;
+      html += `<div class="hero-card ${active ? 'active' : ''} ${owned ? '' : 'locked'}" data-card="${id}">
+        <div class="hc-bg" style="background-image:url('assets/heroes/${id}.webp')"></div>
+        <canvas class="hc-3d" aria-label="${esc(h.name)} 3D önizleme"></canvas>
+        <div class="hc-top"><h4>${esc(h.name)}</h4><p>${HERO_TAG[id] || ''}</p>
+          <div class="swatches"><i style="background:${hex(h.w.main)}"></i><i style="background:${hex(h.w.acc)}"></i><i style="background:${hex(h.b.main)}"></i><i style="background:${hex(h.b.acc)}"></i></div></div>
+        <div class="hc-rot" aria-hidden="true">⟲ Çevir</div>
+        <div class="hc-foot"><span class="hc-state">${state}</span>
+          <button class="btn sm ${active ? '' : 'primary'}" data-hero="${id}" ${active ? 'disabled' : ''}>${active ? 'Seçili' : owned ? 'Seç' : 'Satın Al'}</button></div>
+      </div>`;
     }
     html += '</div>';
-    openModal(html, (b) => b.querySelectorAll('[data-hero]').forEach((x) => (x.onclick = () => {
-      const id = x.dataset.hero;
-      const owned = State.profile.heroes.owned.includes(id);
-      if (!owned) {
-        if (!State.spendGold(H[id].price)) { toast('Yeterli altın yok.', 'err'); Audio.play('error'); return; }
-        State.update((pp) => pp.heroes.owned.push(id), 'heroes');
-        Audio.play('coin');
+    openModal(html, (b) => {
+      b.querySelectorAll('[data-hero]').forEach((x) => (x.onclick = () => {
+        const id = x.dataset.hero;
+        const owned = State.profile.heroes.owned.includes(id);
+        if (!owned) {
+          if (!State.spendGold(H[id].price)) { toast('Yeterli altın yok.', 'err'); Audio.play('error'); return; }
+          State.update((pp) => pp.heroes.owned.push(id), 'heroes');
+          Audio.play('coin');
+        } else Audio.play('click');
+        State.update((pp) => { pp.heroes.active = id; }, 'heroes');
+        applyHeroes();
+        openHeroes();
+      }));
+      if (AC.Showcase) {
+        const ok = AC.Showcase.mount([...b.querySelectorAll('.hero-card')].map((c) => ({ canvas: c.querySelector('.hc-3d'), hero: c.dataset.card })));
+        if (!ok) b.querySelectorAll('.hc-rot').forEach((r) => r.remove());
       }
-      State.update((pp) => { pp.heroes.active = id; }, 'heroes');
-      applyHeroes();
-      openHeroes();
-    })));
+    }, { wide: true });
   }
 
   function applyHeroes() {
@@ -746,29 +798,60 @@
 
   function openUpgrades() {
     const p = State.profile;
-    let html = '<h2>⬆ Upgrade</h2><p class="sub">Yükseltmeler yalnızca bekleme/süreyi iyileştirir; maç başı kullanım hakları sabittir.</p><div class="list">';
+    let html = '<h2>🔮 Yükseltmeler</h2><p class="sub">Kartı sürükleyerek çevir, arkasında ayrıntıları gör. Yükseltmeler yalnızca bekleme/süreyi iyileştirir; maç başı kullanım hakları sabittir.</p><div class="up-grid">';
     for (const id of State.ABILITY_IDS) {
       const d = Abilities.DEFS[id], u = Abilities.UPGRADES[id];
       const lvl = p.upgrades[id];
-      const dots = [0, 1].map((i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
-      let right, info;
-      if (!u) { info = 'Sabit: maçta 1 hak, bekleme yok (denge).'; right = '<button class="btn sm" disabled>—</button>'; }
-      else if (lvl >= State.MAX_UPGRADE) { info = u.label(lvl) + ' · MAKS'; right = '<button class="btn sm" disabled>Maks</button>'; }
-      else { info = `Şimdi: ${u.label(lvl)} → Sonra: ${u.label(lvl + 1)}`; right = `<button class="btn sm primary" data-up="${id}">${u.cost[lvl]} 🪙</button>`; }
-      html += `<div class="item"><div style="font-size:24px">${d.icon}</div><div class="grow"><h4>${d.name}${u ? `<span class="lvl">${dots}</span>` : ''}</h4><p>${esc(d.desc)}</p><p>${esc(info)}</p></div>${right}</div>`;
+      const dots = u ? [0, 1].map((i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('') : '';
+      let btn, info;
+      if (!u) { info = 'Sabit: maçta 1 hak, bekleme yok (denge).'; btn = '<button class="btn sm" disabled>Sabit</button>'; }
+      else if (lvl >= State.MAX_UPGRADE) { info = u.label(lvl) + ' · MAKS'; btn = '<button class="btn sm" disabled>Maks</button>'; }
+      else { info = `Şimdi: ${u.label(lvl)}<br>Sonra: ${u.label(lvl + 1)}`; btn = `<button class="btn sm primary" data-up="${id}">Yükselt · ${u.cost[lvl]} 🪙</button>`; }
+      html += `<div class="up-item">
+        <div class="up-card" data-flip tabindex="0" role="button" aria-label="${esc(d.name)} kartını çevir">
+          <div class="up-inner">
+            <div class="up-face up-front" style="background-image:url('assets/upgrades/${id}.webp')">
+              <div class="up-name"><span>${d.icon}</span>${esc(d.name)}</div>
+              ${u ? `<div class="up-lvl">Seviye ${lvl}/${State.MAX_UPGRADE} <span class="lvl">${dots}</span></div>` : '<div class="up-lvl">Sabit yetenek</div>'}
+            </div>
+            <div class="up-face up-back" style="--art:url('assets/upgrades/${id}.webp')">
+              <h4>${d.icon} ${esc(d.name)}</h4><p>${esc(d.desc)}</p><p class="up-info">${info}</p>
+              <p class="up-meta">Maç başı ${d.uses} hak · ${d.potion} 🧪</p>
+            </div>
+          </div>
+        </div>
+        ${btn}
+      </div>`;
     }
     html += '</div>';
-    openModal(html, (b) => b.querySelectorAll('[data-up]').forEach((x) => (x.onclick = () => {
-      const id = x.dataset.up;
-      const lvl = State.profile.upgrades[id];
-      const cost = Abilities.UPGRADES[id].cost[lvl];
-      if (!State.spendGold(cost)) { toast('Yeterli altın yok.', 'err'); Audio.play('error'); return; }
-      State.update((pp) => { pp.upgrades[id] = Math.min(State.MAX_UPGRADE, lvl + 1); }, 'upgrade');
-      Audio.play('ability');
-      toast(`${Abilities.DEFS[id].name} yükseltildi!`, 'ok');
-      openUpgrades();
-      if (isArena()) renderAbilities();
-    })));
+    openModal(html, (b) => {
+      b.querySelectorAll('[data-up]').forEach((x) => (x.onclick = () => {
+        const id = x.dataset.up;
+        const lvl = State.profile.upgrades[id];
+        const cost = Abilities.UPGRADES[id].cost[lvl];
+        if (!State.spendGold(cost)) { toast('Yeterli altın yok.', 'err'); Audio.play('error'); return; }
+        State.update((pp) => { pp.upgrades[id] = Math.min(State.MAX_UPGRADE, lvl + 1); }, 'upgrade');
+        Audio.play('ability');
+        toast(`${Abilities.DEFS[id].name} yükseltildi!`, 'ok');
+        openUpgrades();
+        if (isArena()) renderAbilities();
+      }));
+      b.querySelectorAll('[data-flip]').forEach(flipCard);
+    }, { wide: true });
+  }
+
+  /* Yükseltme kartı: sürükleyince 3D döner, bırakınca en yakın yüze oturur; dokununca çevrilir */
+  function flipCard(card) {
+    const inner = card.querySelector('.up-inner');
+    let rot = 0, drag = false, x0 = 0, r0 = 0, moved = 0;
+    const set = (r, anim) => { rot = r; inner.style.transition = anim ? 'transform .6s cubic-bezier(.2,.8,.2,1)' : 'none'; inner.style.transform = `rotateY(${r}deg)`; };
+    const snap = () => set(Math.round(rot / 180) * 180, true);
+    card.addEventListener('pointerdown', (e) => { drag = true; moved = 0; x0 = e.clientX; r0 = rot; card.setPointerCapture && card.setPointerCapture(e.pointerId); });
+    card.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - x0; moved = Math.max(moved, Math.abs(dx)); if (moved > 4) set(r0 + dx * 0.9, false); });
+    const end = () => { if (!drag) return; drag = false; if (moved <= 4) set(rot + 180, true); else snap(); Audio.play('click'); };
+    card.addEventListener('pointerup', end);
+    card.addEventListener('pointercancel', () => { drag = false; snap(); });
+    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set(rot + 180, true); } });
   }
 
   /* ============================ Yedekleme ================================ */
@@ -821,14 +904,7 @@
     $('#modalClose').onclick = closeModal;
     $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
     $('#btnCam').onclick = () => AC.Scene.resetCamera();
-    $('#btnLeave').onclick = () => {
-      if (!G.over && G.mode !== 'puzzle') {
-        if (!confirm('Teslim olup çıkmak istiyor musun?')) return;
-        G.over = true;
-        State.update((p) => p.stats.losses++, 'stats');
-      }
-      leave();
-    };
+    $('#btnUndo').onclick = undoMove;
     $('#btnHint').onclick = () => {
       if (G.mode !== 'puzzle' || G.busy || G.over) return;
       const sq = Puzzles.hint(G.run);

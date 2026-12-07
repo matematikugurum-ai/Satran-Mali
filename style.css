@@ -473,7 +473,7 @@ body.on-home .hud-right .res { display: none; }
 }
 .tour-bubble.pop { animation: tourPop .28s ease-out; }
 @keyframes tourPop { from { transform: translateY(6px) scale(.97); opacity: .4; } to { transform: none; opacity: 1; } }
-.tour-king { width: 74px; height: 74px; flex: none; border-radius: 50%; border: 3px solid #d99a2a; background: #1b1430; box-shadow: 0 4px 12px rgba(0,0,0,.35); object-fit: cover; object-position: center 30%; }
+.tour-king { width: 74px; height: 74px; flex: none; border-radius: 50%; border: 3px solid #d99a2a; background: #1b1430; box-shadow: 0 4px 12px rgba(0,0,0,.35); object-fit: cover; }
 .tour-body { flex: 1; min-width: 0; }
 .tour-step { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #9a6a1c; }
 .tour-body h4 { margin: 2px 0 4px; font-size: 17px; color: #3a1f04; font-family: Georgia, serif; }

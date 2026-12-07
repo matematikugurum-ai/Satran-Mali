@@ -75,7 +75,7 @@
     root.className = 'tour hidden';
     root.innerHTML = `<div class="tour-block"></div><div class="tour-hole"></div>
       <div class="tour-bubble" role="dialog" aria-live="polite">
-        <img class="tour-king" src="assets/ui/guide-king.png" alt="Rehber Kral" />
+        <img class="tour-king" src="assets/ui/guide-king.webp" alt="Rehber Kral" />
         <div class="tour-body">
           <div class="tour-step"></div><h4></h4><p></p>
           <div class="tour-actions">

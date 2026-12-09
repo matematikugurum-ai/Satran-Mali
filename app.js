@@ -222,7 +222,6 @@
     ai: { depth: 2, noise: 30 },
     puzzleSnap: null,
     token: 0,       // maç kimliği: eski maçın gecikmeli işlemleri yeni maça karışmasın
-    history: [],    // Geri Al: her oyuncu turunun başındaki durum
   };
   const playerColor = 'w';
   const aiColor = 'b';
@@ -236,7 +235,6 @@
     G.M = mode === 'arena' ? Abilities.createMatchState() : null;
     G.captured = G.M ? G.M.captured : { w: [], b: [] };
     G.ai = ai || G.ai;
-    G.history = [];
     Engine.newGame(fen);
     showScreen('game');
     const S = AC.Scene;
@@ -256,13 +254,13 @@
 
   function startClassic(diff) {
     State.setSession({ mode: 'classic', difficulty: diff, stageIndex: null, puzzleId: null });
-    const ai = { 1: { depth: 1, noise: 120 }, 2: { depth: 2, noise: 25 }, 3: { depth: 3, noise: 0 } }[diff];
+    const ai = { 1: { depth: 1, noise: 120 }, 2: { depth: 2, noise: 25 }, 3: { depth: 4, noise: 0, time: 2000 } }[diff];
     beginMatch({ mode: 'classic', theme: 'classic', title: 'Klasik Maç', ai });
   }
   function startArena(index) {
     const st = WorldMap.stage(index);
     State.setSession({ mode: 'arena', stageIndex: index, puzzleId: null });
-    beginMatch({ mode: 'arena', theme: st.region.id, sub: st.sub, title: `${st.title} — ${st.region.enemy}`, ai: { depth: st.depth, noise: st.noise } });
+    beginMatch({ mode: 'arena', theme: st.region.id, sub: st.sub, title: `${st.title} — ${st.region.enemy}`, ai: { depth: st.depth, noise: st.noise, time: st.time } });
     toast(`${st.region.name}: ${st.region.tr}. Yetenekler aktif!`);
   }
   function startPuzzle(id) {
@@ -340,38 +338,29 @@
     G.busy = false;
     if (Engine.inCheck()) { setStatus('Şah! Kralını koru.', 'warn'); Audio.play('check'); }
     else setStatus(G.mode === 'puzzle' ? `Beyaz oynar ve ${G.run.movesLeft} hamlede mat eder.` : 'Sıra sende.', 'turn-you');
-    if (G.mode !== 'puzzle') {
-      G.history.push({ snap: Engine.snapshot(), M: G.M ? JSON.parse(JSON.stringify(G.M)) : null, captured: JSON.parse(JSON.stringify(G.captured)), potions: State.profile.potions });
-      if (G.history.length > 60) G.history.shift();
-    }
     refreshPanel();
-    updateUndo();
   }
 
-  /* Geri Al: oyuncunun son hamlesini ve rakibin cevabını geri alır (maç devam eder) */
-  function updateUndo() {
-    const b = $('#btnUndo'); if (!b) return;
-    b.disabled = G.mode === 'puzzle' || G.over || G.busy || G.history.length < 2;
-  }
-  function undoMove() {
-    if (G.mode === 'puzzle') { toast('Bulmacada "Baştan" düğmesini kullan.'); return; }
-    if (G.over || G.busy) return;
-    if (G.history.length < 2) { toast('Geri alınacak hamle yok.'); return; }
-    G.token++; // bekleyen animasyon/AI işlemleri iptal
-    G.history.pop();
-    const h = G.history.pop();
-    Engine.restore(h.snap);
-    if (G.M) { G.M = JSON.parse(JSON.stringify(h.M)); G.M.targeting = null; G.captured = G.M.captured; }
-    if (G.M && State.profile.potions < h.potions) State.update((pp) => { pp.potions = h.potions; }, 'undo'); // geri alınan yeteneğin iksiri iade
-    else G.captured = JSON.parse(JSON.stringify(h.captured));
-    deselect();
-    const S = AC.Scene;
-    S.setupPieces(Engine.pieces());
-    S.setLastMove(null); S.setArrows([]); S.setHint(null);
-    if (G.M) { S.setSeals(G.M.seals); for (const id in G.M.shields) S.setShield(id, true); }
-    Audio.play('click');
-    toast('Hamle geri alındı.');
-    startPlayerTurn(true);
+  /** Terfi seçim penceresi: 'q'|'r'|'b'|'n' ya da vazgeçilirse null */
+  function askPromotion() {
+    const box = $('#promoPick');
+    box.classList.remove('hidden');
+    Audio.play('select');
+    return new Promise((resolve) => {
+      const done = (v) => {
+        box.classList.add('hidden');
+        box.querySelectorAll('[data-promo]').forEach((b) => (b.onclick = null));
+        document.removeEventListener('keydown', onKey, true);
+        resolve(v);
+      };
+      const onKey = (e) => {
+        const k = { Escape: '', q: 'q', r: 'r', b: 'b', n: 'n', v: 'q', k: 'r', f: 'b', a: 'n' }[e.key];
+        if (k === undefined) return;
+        e.preventDefault(); e.stopPropagation(); done(k || null);
+      };
+      document.addEventListener('keydown', onKey, true);
+      box.querySelectorAll('[data-promo]').forEach((b) => (b.onclick = () => { Audio.play('click'); done(b.dataset.promo || null); }));
+    });
   }
 
   function deselect() { G.selected = null; G.legal = []; AC.Scene.clearMarkers(); }
@@ -382,7 +371,16 @@
     if (G.M && G.M.targeting && G.M.targeting !== 'double') { handleTarget(sq); return; }
 
     const target = G.legal.find((m) => m.to === sq);
-    if (G.selected && target) { doPlayerMove(target); return; }
+    if (G.selected && target) {
+      if (!target.promotion) { doPlayerMove(target); return; }
+      // Terfi: oyuncu taşı seçer (vezir, kale, fil, at)
+      const options = G.legal.filter((m) => m.to === sq && m.promotion);
+      askPromotion().then((t) => {
+        const mv = t && options.find((m) => m.promotion === t);
+        if (mv && !G.busy && !G.over) doPlayerMove(mv);
+      });
+      return;
+    }
 
     const p = Engine.pieceAt(sq);
     if (p && p.color === playerColor) {
@@ -403,7 +401,6 @@
 
   async function doPlayerMove(m) {
     G.busy = true;
-    updateUndo();
     deselect();
     AC.Scene.setArrows([]);
     AC.Scene.setHint(null);
@@ -444,7 +441,6 @@
     const tok = G.token;
     const alive = () => tok === G.token && !G.over && Engine.turn() === aiColor;
     G.busy = true;
-    updateUndo();
     setStatus('Rakip düşünüyor…');
     refreshPanel();
     await AC.Scene.wait(280);
@@ -453,8 +449,9 @@
     const filter = isArena() ? Abilities.aiFilter(M) : null;
     if (isArena() && Engine.legalMoves(filter).length === 0 && Engine.rawMoveCount() > 0) shatterSeals();
     const best = Engine.bestMoves({
-      depth: G.ai.depth, noise: G.ai.noise, count: 1,
+      depth: G.ai.depth, noise: G.ai.noise, count: 1, timeLimit: G.ai.time,
       filter: isArena() ? Abilities.aiFilter(M) : null,
+      blocked: isArena() ? M.seals.map((x) => x.sq) : null,
       rootFilter: isArena() ? Abilities.aiRootFilter(M) : null,
     })[0];
     if (!best) { checkEnd(); return; }
@@ -488,7 +485,6 @@
     if (!r) return false;
     G.over = true; G.busy = false;
     refreshPanel();
-    updateUndo();
     const outcome = r.winner === playerColor ? 'win' : r.winner ? 'loss' : 'draw';
     const tok = G.token;
     const ctx = { mode: G.mode, stageIndex: State.session.stageIndex, difficulty: State.session.difficulty };
@@ -591,7 +587,7 @@
       case 'prophecy': {
         Abilities.consume(M, 'prophecy');
         const parts = Engine.fen().split(' '); parts[1] = aiColor; parts[3] = '-';
-        const top = Engine.bestMoves({ fen: parts.join(' '), depth: Math.max(2, G.ai.depth), count: 2, filter: Abilities.aiFilter(M) });
+        const top = Engine.bestMoves({ fen: parts.join(' '), depth: Math.max(3, G.ai.depth), count: 2, timeLimit: 900, filter: Abilities.aiFilter(M), blocked: M.seals.map((x) => x.sq) });
         M.prophecy = top.map((t) => ({ from: t.move.from, to: t.move.to }));
         AC.Scene.setArrows(M.prophecy);
         Audio.play('ability');
@@ -739,10 +735,16 @@
 
   /* ============================== Modallar =============================== */
   function openPuzzles() {
-    let html = '<h2>🧩 Gallery / Puzzles</h2><p class="sub">Sırayla açılır. İlk çözümde ödül kazanılır.</p>';
+    let html = '<h2>🧩 Gallery / Puzzles</h2><p class="sub">3 seviye, 30 bulmaca. Sırayla açılır; her seviye bir öncekinden zordur. İlk çözümde ödül kazanılır.</p>';
     let tier = '';
     Puzzles.LIST.forEach((pz, i) => {
-      if (pz.tier !== tier) { tier = pz.tier; html += `<div class="tier">${tier}</div>`; }
+      if (pz.tier !== tier) {
+        tier = pz.tier;
+        const lv = Puzzles.LEVELS[pz.level] || {};
+        const done = Puzzles.LIST.filter((x) => x.level === pz.level && State.profile.puzzles.solved[x.id]).length;
+        const total = Puzzles.LIST.filter((x) => x.level === pz.level).length;
+        html += `<div class="tier lv${pz.level}"><b>${esc(tier)}</b> · ${esc(lv.name || '')}<span>${done}/${total}</span><small>${esc(lv.desc || '')}</small></div>`;
+      }
       const solved = !!State.profile.puzzles.solved[pz.id];
       const open = Puzzles.isUnlocked(i);
       html += `<div class="item ${solved ? 'solved' : ''} ${open ? '' : 'locked'}">
@@ -923,7 +925,6 @@
     $('#modalClose').onclick = closeModal;
     $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
     $('#btnCam').onclick = () => AC.Scene.resetCamera();
-    $('#btnUndo').onclick = undoMove;
     $('#btnHint').onclick = () => {
       if (G.mode !== 'puzzle' || G.busy || G.over) return;
       const sq = Puzzles.hint(G.run);

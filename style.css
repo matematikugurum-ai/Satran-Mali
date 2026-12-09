@@ -132,7 +132,12 @@ main { position: absolute; inset: var(--hud-h) 0 0 0; }
 .item.solved { border-color: rgba(107,227,160,.35); }
 .swatches { display: flex; gap: 4px; }
 .swatches i { width: 20px; height: 20px; border-radius: 6px; border: 1px solid rgba(255,255,255,.2); }
-.tier { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.tier { margin: 16px 0 8px; padding: 8px 12px; border-radius: 10px; font-size: 13px; letter-spacing: .5px; color: #e8dcc0; background: rgba(255,207,90,.07); border-left: 3px solid var(--gold); display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.tier b { color: var(--gold); text-transform: uppercase; letter-spacing: 1px; }
+.tier span { margin-left: auto; font-weight: 700; color: #ffe9a8; }
+.tier small { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+.tier.lv2 { border-left-color: #ff9a3d; } .tier.lv2 b { color: #ffb36a; }
+.tier.lv3 { border-left-color: #ff5a6a; } .tier.lv3 b { color: #ff8a96; }
 .lvl { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
 .lvl i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.15); }
 .lvl i.on { background: var(--accent2); }
@@ -386,8 +391,6 @@ body.on-home .hud-right .res { display: none; }
 /* Oyun paneli: Ortala / Geri Al — büyük düğmeler */
 .panel-actions { gap: 10px; }
 .act-btn { flex: 1; min-height: 48px; padding: 12px 14px; font-size: 16px; font-weight: 800; letter-spacing: .3px; border-radius: 14px; }
-#btnUndo { background: linear-gradient(180deg, #ffe08a, #d99a2a); color: #2a1404; border: 1px solid #fff0c0; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
-#btnUndo:disabled { filter: grayscale(.7) brightness(.6); cursor: not-allowed; }
 #btnCam { border-color: rgba(217,177,90,.55); color: #ffe9a8; }
 .brand-mark { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 0 6px rgba(255,200,90,.45)) drop-shadow(0 2px 3px rgba(0,0,0,.8)); }
 .brand-text { font-family: Georgia, serif; font-weight: 900; color: #ffe9a8; letter-spacing: .6px; }
@@ -504,3 +507,17 @@ body.on-home .hud-right .res { display: none; }
 .hero-card.show-board .hc-rot { top: 12px; }
 .hero-card.no-soldier .hc-view { display: none; }
 @media (max-width: 860px) { .hc-view { bottom: 84px; right: 8px; font-size: 11px; padding: 4px 8px; } }
+
+/* ---------------- Terfi seçimi ---------------- */
+.promo-pick { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(4, 5, 14, .55); backdrop-filter: blur(2px); }
+.promo-pick.hidden { display: none; }
+.promo-card { width: min(440px, 92%); padding: 18px 18px 14px; border-radius: 18px; text-align: center; color: #2b1a08;
+  background: linear-gradient(180deg, #fff6dc, #f1dcaa); border: 2px solid #d99a2a; box-shadow: 0 20px 60px rgba(0,0,0,.6); animation: tourPop .25s ease-out; }
+.promo-card h4 { margin: 0; font: 900 20px Georgia, serif; color: #3a1f04; }
+.promo-card p { margin: 4px 0 12px; font-size: 14px; }
+.promo-opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+.promo-opts button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px 8px; border-radius: 14px; cursor: pointer;
+  font: 800 13px system-ui, sans-serif; color: #3a1f04; background: rgba(255,255,255,.6); border: 1px solid rgba(120,70,10,.35); transition: transform .15s, background .15s; }
+.promo-opts button span { font-size: 40px; line-height: 1; color: #6a3d08; }
+.promo-opts button:hover, .promo-opts button:focus-visible { transform: translateY(-2px); background: linear-gradient(180deg, #ffe08a, #e2a93a); outline: none; }
+.promo-card .btn.ghost { color: #7a5520; border-color: rgba(120,70,10,.35); }

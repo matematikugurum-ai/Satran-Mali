@@ -50,53 +50,7 @@
     return out;
   }
 
-  /* ---- değerlendirme: materyal + basit konum tabloları ---- */
-  const PST = {
-    p: [0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 10,10,20,30,30,20,10,10, 5,5,10,25,25,10,5,5, 0,0,0,20,20,0,0,0, 5,-5,-10,0,0,-10,-5,5, 5,10,10,-20,-20,10,10,5, 0,0,0,0,0,0,0,0],
-    n: [-50,-40,-30,-30,-30,-30,-40,-50, -40,-20,0,0,0,0,-20,-40, -30,0,10,15,15,10,0,-30, -30,5,15,20,20,15,5,-30, -30,0,15,20,20,15,0,-30, -30,5,10,15,15,10,5,-30, -40,-20,0,5,5,0,-20,-40, -50,-40,-30,-30,-30,-30,-40,-50],
-    b: [-20,-10,-10,-10,-10,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,10,10,5,0,-10, -10,5,5,10,10,5,5,-10, -10,0,10,10,10,10,0,-10, -10,10,10,10,10,10,10,-10, -10,5,0,0,0,0,5,-10, -20,-10,-10,-10,-10,-10,-10,-20],
-    r: [0,0,0,0,0,0,0,0, 5,10,10,10,10,10,10,5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, 0,0,0,5,5,0,0,0],
-    q: [-20,-10,-10,-5,-5,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,5,5,5,0,-10, -5,0,5,5,5,5,0,-5, 0,0,5,5,5,5,0,-5, -10,5,5,5,5,5,0,-10, -10,0,5,0,0,0,0,-10, -20,-10,-10,-5,-5,-10,-10,-20],
-    k: [-30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -20,-30,-30,-40,-40,-30,-30,-20, -10,-20,-20,-20,-20,-20,-20,-10, 20,20,0,0,0,0,20,20, 20,30,10,0,0,10,30,20],
-  };
-  /** Beyaz açısından skor. board()[0] = 8. sıra */
-  function evaluate(g) {
-    const b = g.board();
-    let s = 0;
-    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
-      const p = b[r][f];
-      if (!p) continue;
-      const idx = p.color === 'w' ? r * 8 + f : (7 - r) * 8 + f;
-      const v = VALUES[p.type] + PST[p.type][idx];
-      s += p.color === 'w' ? v : -v;
-    }
-    return s;
-  }
-
-  function orderMoves(ms) {
-    return ms.sort((a, b) => {
-      const sa = (a.captured ? VALUES[a.captured] * 10 - VALUES[a.piece] : 0) + (a.promotion ? 800 : 0);
-      const sb = (b.captured ? VALUES[b.captured] * 10 - VALUES[b.piece] : 0) + (b.promotion ? 800 : 0);
-      return sb - sa;
-    });
-  }
-
-  const MATE = 100000;
-  const TIMEOUT = { timeout: true };
-  function quiesce(g, alpha, beta, color, depth) {
-    const stand = color * evaluate(g);
-    if (depth === 0 || stand >= beta) return stand;
-    if (stand > alpha) alpha = stand;
-    const caps = orderMoves(api.moves(g).filter((m) => m.captured));
-    for (const m of caps) {
-      g.move(m);
-      const sc = -quiesce(g, -beta, -alpha, -color, depth - 1);
-      g.undo();
-      if (sc >= beta) return sc;
-      if (sc > alpha) alpha = sc;
-    }
-    return alpha;
-  }
+  // Değerlendirme ve arama fastSearch.js içinde (AC.Fast).
 
   /* ======================================================================= */
   const Engine = {
@@ -229,60 +183,16 @@
     bestMoves(opt) {
       const g = new window.Chess();
       api.load(g, opt.fen || this.game.fen());
-      const color = g.turn() === 'w' ? 1 : -1;
       let ms = api.moves(g);
       if (opt.filter) { const f = opt.filter(ms, g); if (f.length) ms = f; }
       if (opt.rootFilter) { const f = opt.rootFilter(ms, g); if (f.length) ms = f; }
-      orderMoves(ms);
+      if (!ms.length) return [];
       const count = opt.count || 1;
-      const maxDepth = Math.max(1, opt.depth || 2);
-      // Yinelemeli derinleştirme + süre bütçesi: arayüz uzun süre donmaz
-      const deadline = performance.now() + (opt.timeLimit || 1400);
-      const filter = opt.filter;
-      const timed = (gg, d, a, b, c, ply) => {
-        if (performance.now() > deadline) throw TIMEOUT;
-        return negamaxT(gg, d, a, b, c, ply);
-      };
-      const negamaxT = (gg, depth, alpha, beta, c, ply) => {
-        let list = api.moves(gg);
-        if (filter) { const f = filter(list, gg); if (f.length) list = f; }
-        if (list.length === 0) return api.inCheck(gg) ? -MATE + ply : 0;
-        if (depth === 0) return quiesce(gg, alpha, beta, c, 2);
-        orderMoves(list);
-        let best = -Infinity;
-        for (const m of list) {
-          gg.move(m);
-          let sc;
-          try { sc = -timed(gg, depth - 1, -beta, -alpha, -c, ply + 1); } finally { gg.undo(); }
-          if (sc > best) best = sc;
-          if (sc > alpha) alpha = sc;
-          if (alpha >= beta) break;
-        }
-        return best;
-      };
-      let result = null;
-      for (let depth = 1; depth <= maxDepth; depth++) {
-        const scored = [];
-        let alpha = -Infinity;
-        try {
-          for (const m of ms) {
-            g.move(m);
-            let sc;
-            try { sc = -timed(g, depth - 1, -Infinity, alpha === -Infinity ? Infinity : -alpha + 1, -color, 1); } finally { g.undo(); }
-            scored.push({ move: m, score: sc });
-            scored.sort((a, b) => b.score - a.score);
-            // Gürültü varsa tüm kök skorları kesin olmalı (sınır değerlere gürültü eklenmez)
-            if (!opt.noise && scored.length >= count) alpha = scored[count - 1].score;
-          }
-        } catch (e) {
-          if (e !== TIMEOUT) throw e;
-          break; // bu derinlik tamamlanamadı: bir önceki sonucu kullan
-        }
-        result = scored;
-        // sonraki derinlikte en iyi hamleler önce aransın
-        ms = scored.map((x) => x.move);
-      }
-      if (!result) result = ms.map((m) => ({ move: m, score: 0 }));
+      // Hızlı arama motoru (fastSearch.js): kök hamleler chess.js'ten süzülmüş gelir
+      let result = AC.Fast.bestMoves(g.fen(), ms.map((m) => ({ uci: m.from + m.to + (m.promotion || ''), ref: m })), {
+        depth: opt.depth, count, noise: opt.noise, timeLimit: opt.timeLimit, blocked: opt.blocked,
+      }).map((x) => ({ move: x.ref, score: x.score }));
+      if (!result.length) result = ms.map((m) => ({ move: m, score: 0 }));
       if (opt.noise) {
         result = result.map((x) => ({ move: x.move, score: x.score + (Math.random() - 0.5) * opt.noise }));
         result.sort((a, b) => b.score - a.score);
@@ -291,26 +201,7 @@
     },
 
     /** Bulmaca doğrulaması için: sıradaki taraf n hamlede zorunlu mat yapabilir mi? */
-    mateIn(fen, n) {
-      const g = new window.Chess();
-      api.load(g, fen);
-      const rec = (k) => {
-        for (const m of api.moves(g)) {
-          g.move(m);
-          let ok;
-          if (api.inCheckmate(g)) ok = true;
-          else if (k === 1 || api.gameOver(g)) ok = false;
-          else {
-            ok = true;
-            for (const r of api.moves(g)) { g.move(r); const s = rec(k - 1); g.undo(); if (!s) { ok = false; break; } }
-          }
-          g.undo();
-          if (ok) return m;
-        }
-        return null;
-      };
-      return rec(n);
-    },
+    mateIn(fen, n) { return AC.Fast.mateIn(fen, n); },
 
     util: { sqToXY, xyToSq, pathSquares, api, FILES, VALUES },
   };

@@ -180,27 +180,40 @@
      * Sıradaki taraf için en iyi `count` hamleyi döndürür.
      * @param {object} opt { depth, count, filter, rootFilter, noise, fen }
      */
-    bestMoves(opt) {
+    /** Kök hamleleri chess.js ile süzer (mühür, kalkan filtreleri) */
+    _roots(opt) {
       const g = new window.Chess();
       api.load(g, opt.fen || this.game.fen());
       let ms = api.moves(g);
       if (opt.filter) { const f = opt.filter(ms, g); if (f.length) ms = f; }
       if (opt.rootFilter) { const f = opt.rootFilter(ms, g); if (f.length) ms = f; }
-      if (!ms.length) return [];
-      const count = opt.count || 1;
-      // Hızlı arama motoru (fastSearch.js): kök hamleler chess.js'ten süzülmüş gelir
-      let result = AC.Fast.bestMoves(g.fen(), ms.map((m) => ({ uci: m.from + m.to + (m.promotion || ''), ref: m })), {
-        depth: opt.depth, count, noise: opt.noise, timeLimit: opt.timeLimit, blocked: opt.blocked,
-      }).map((x) => ({ move: x.ref, score: x.score }));
+      return { fen: g.fen(), ms, roots: ms.map((m) => ({ uci: m.from + m.to + (m.promotion || ''), ref: m })) };
+    },
+    _finish(raw, ms, opt) {
+      let result = raw.map((x) => ({ move: x.ref, score: x.score }));
       if (!result.length) result = ms.map((m) => ({ move: m, score: 0 }));
       if (opt.noise) {
         result = result.map((x) => ({ move: x.move, score: x.score + (Math.random() - 0.5) * opt.noise }));
         result.sort((a, b) => b.score - a.score);
       }
-      return result.slice(0, count);
+      return result.slice(0, opt.count || 1);
+    },
+    _fastOpt(opt) { return { depth: opt.depth, count: opt.count || 1, noise: opt.noise, timeLimit: opt.timeLimit, blocked: opt.blocked }; },
+
+    /** Sıradaki taraf için en iyi `count` hamle (eşzamanlı) */
+    bestMoves(opt) {
+      const { fen, ms, roots } = this._roots(opt);
+      if (!ms.length) return [];
+      return this._finish(AC.Fast.bestMoves(fen, roots, this._fastOpt(opt)), ms, opt);
     },
 
-    /** Bulmaca doğrulaması için: sıradaki taraf n hamlede zorunlu mat yapabilir mi? */
+    /** Aynısı, arka plandaki Worker'da: sayfa donmaz */
+    async bestMovesAsync(opt) {
+      const { fen, ms, roots } = this._roots(opt);
+      if (!ms.length) return [];
+      return this._finish(await AC.Fast.bestMovesAsync(fen, roots, this._fastOpt(opt)), ms, opt);
+    },
+
     mateIn(fen, n) { return AC.Fast.mateIn(fen, n); },
 
     util: { sqToXY, xyToSq, pathSquares, api, FILES, VALUES },

@@ -10,9 +10,8 @@
  * Kare Mührü desteği: `blocked` kareleri, chessEngine.pathSquares ile aynı
  * kuralla (yol + hedef; rokta kale yolu da) her iki taraf için kapatır.
  * ========================================================================= */
-(function () {
+function shahruneFastFactory() {
   'use strict';
-  const AC = (window.AC = window.AC || {});
 
   const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6, BLACK = 8;
   const TYPE_CH = ' pnbrqk';
@@ -438,5 +437,44 @@
     return rec(d);
   }
 
-  AC.Fast = { Pos, bestMoves, mateIn, perft, isBlocked, toBlocked, sqIdx, sqName };
+  return { Pos, bestMoves, mateIn, perft, isBlocked, toBlocked, sqIdx, sqName };
+}
+
+/* Aynı motor bir Web Worker içinde de çalışır: arama sürerken sayfa donmaz,
+ * "Rakip düşünüyor" göstergesi ve animasyonlar akmaya devam eder. Worker,
+ * bu fonksiyonun kaynağından Blob olarak kurulur (ek dosya gerekmez). */
+(function () {
+  'use strict';
+  const AC = (window.AC = window.AC || {});
+  const Fast = shahruneFastFactory();
+  let worker = null, seq = 0;
+  const pending = new Map();
+  function getWorker() {
+    if (worker !== null) return worker;
+    try {
+      const src = `const F=(${shahruneFastFactory.toString()})();
+        onmessage=(e)=>{const d=e.data;let out;
+          try{out=F.bestMoves(d.fen,d.roots.map((u,i)=>({uci:u,ref:i})),d.opt).map(x=>({i:x.ref,score:x.score}));}
+          catch(err){out={error:String(err)};}
+          postMessage({id:d.id,out});};`;
+      worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      worker.onmessage = (e) => { const r = pending.get(e.data.id); if (r) { pending.delete(e.data.id); r(e.data.out); } };
+      worker.onerror = () => { worker = false; for (const r of pending.values()) r(null); pending.clear(); };
+    } catch (e) { worker = false; }
+    return worker;
+  }
+  /** bestMoves'un eşzamansız sürümü: [{ref, score}] (Worker yoksa ana iş parçacığında) */
+  Fast.bestMovesAsync = function (fen, rootMoves, opt) {
+    const w = getWorker();
+    if (!w) return Promise.resolve(Fast.bestMoves(fen, rootMoves, opt));
+    return new Promise((resolve) => {
+      const id = ++seq;
+      pending.set(id, (out) => {
+        if (!out || out.error) resolve(Fast.bestMoves(fen, rootMoves, opt));
+        else resolve(out.map((x) => ({ ref: rootMoves[x.i].ref, score: x.score })));
+      });
+      w.postMessage({ id, fen, roots: rootMoves.map((r) => r.uci), opt });
+    });
+  };
+  AC.Fast = Fast;
 })();

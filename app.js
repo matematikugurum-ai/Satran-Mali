@@ -247,6 +247,7 @@
     $('#abilityBar').classList.toggle('hidden', mode !== 'arena');
     $('#puzzleBar').classList.toggle('hidden', mode !== 'puzzle');
     $('#picker').classList.add('hidden');
+    showThinking(false);
     renderHUD();
     startPlayerTurn(true);
     if (AC.Tour) AC.Tour.auto(tourNames(), 900);
@@ -437,6 +438,17 @@
     aiTurn();
   }
 
+  /** Tahtanın üstünde "Rakip düşünüyor" göstergesi */
+  function showThinking(on) {
+    const el = $('#thinking'); if (!el) return;
+    if (on) {
+      const s = State.session;
+      const who = G.mode === 'arena' && s.stageIndex != null ? WorldMap.stage(s.stageIndex).region.enemy : 'Rakip';
+      el.querySelector('.th-text').textContent = `${who} düşünüyor`;
+    }
+    el.classList.toggle('show', !!on);
+  }
+
   async function aiTurn() {
     const tok = G.token;
     const alive = () => tok === G.token && !G.over && Engine.turn() === aiColor;
@@ -448,12 +460,15 @@
     const M = G.M;
     const filter = isArena() ? Abilities.aiFilter(M) : null;
     if (isArena() && Engine.legalMoves(filter).length === 0 && Engine.rawMoveCount() > 0) shatterSeals();
-    const best = Engine.bestMoves({
+    showThinking(true);
+    const best = (await Engine.bestMovesAsync({
       depth: G.ai.depth, noise: G.ai.noise, count: 1, timeLimit: G.ai.time,
       filter: isArena() ? Abilities.aiFilter(M) : null,
       blocked: isArena() ? M.seals.map((x) => x.sq) : null,
       rootFilter: isArena() ? Abilities.aiRootFilter(M) : null,
-    })[0];
+    }))[0];
+    showThinking(false);
+    if (!alive()) return;
     if (!best) { checkEnd(); return; }
     const mv = best.move;
 
@@ -554,7 +569,7 @@
   }
 
   /* ============================ Yetenekler =============================== */
-  function useAbility(id) {
+  async function useAbility(id) {
     const M = G.M;
     Audio.ensure();
     if (M.targeting === id) { cancelTargeting(); return; }
@@ -587,7 +602,12 @@
       case 'prophecy': {
         Abilities.consume(M, 'prophecy');
         const parts = Engine.fen().split(' '); parts[1] = aiColor; parts[3] = '-';
-        const top = Engine.bestMoves({ fen: parts.join(' '), depth: Math.max(3, G.ai.depth), count: 2, timeLimit: 900, filter: Abilities.aiFilter(M), blocked: M.seals.map((x) => x.sq) });
+        const tok = G.token;
+        G.busy = true;
+        setStatus('👁 Kehanet görülüyor…', 'warn');
+        const top = await Engine.bestMovesAsync({ fen: parts.join(' '), depth: Math.max(3, G.ai.depth), count: 2, timeLimit: 900, filter: Abilities.aiFilter(M), blocked: M.seals.map((x) => x.sq) });
+        if (tok !== G.token) return;
+        G.busy = false;
         M.prophecy = top.map((t) => ({ from: t.move.from, to: t.move.to }));
         AC.Scene.setArrows(M.prophecy);
         Audio.play('ability');

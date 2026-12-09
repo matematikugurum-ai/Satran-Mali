@@ -110,6 +110,19 @@
     <section id="screen-game" class="screen" aria-label="Oyun">
       <div id="stage3d" class="stage3d">
         <div id="glError" class="gl-error hidden">WebGL başlatılamadı. Lütfen güncel bir tarayıcı kullanın.</div>
+        <div id="promoPick" class="promo-pick hidden" role="dialog" aria-label="Terfi seçimi">
+          <div class="promo-card">
+            <h4>Piyon terfisi</h4>
+            <p>Piyonun hangi taşa dönüşsün?</p>
+            <div class="promo-opts">
+              <button data-promo="q"><span>♕</span>Vezir</button>
+              <button data-promo="r"><span>♖</span>Kale</button>
+              <button data-promo="b"><span>♗</span>Fil</button>
+              <button data-promo="n"><span>♘</span>At</button>
+            </div>
+            <button class="btn sm ghost" data-promo="">Vazgeç</button>
+          </div>
+        </div>
       </div>
       <aside id="panel" class="panel">
         <div class="panel-head">
@@ -138,7 +151,6 @@
         </div>
         <div class="row panel-actions">
           <button class="btn ghost act-btn" id="btnCam" title="Kamerayı tahtaya ortala">🎯 Ortala</button>
-          <button class="btn primary act-btn" id="btnUndo" title="Son hamleni ve rakibin cevabını geri al">↶ Geri Al</button>
         </div>
       </aside>
     </section>
@@ -159,6 +171,7 @@
 
   <!-- Uygulama -->
   <script src="state.js"></script>
+  <script src="fastSearch.js"></script>
   <script src="chessEngine.js"></script>
   <script src="abilities.js"></script>
   <script src="worldMap.js"></script>

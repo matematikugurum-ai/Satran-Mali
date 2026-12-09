@@ -14,13 +14,16 @@
     { id: 'stronghold', name: 'Frozen Stronghold', tr: 'Donmuş Kale',          color: '#c9b8ff', dark: '#1d2350', center: [845, 410], enemy: 'Buz Kralı' },
   ];
 
-  // Aşama başına AI zorluğu: derinlik + rastgelelik (gürültü azaldıkça keskinleşir)
+  // Aşama başına AI zorluğu: [arama derinliği, rastgelelik, süre (ms)]
+  // Derinlik arttıkça ve rastgelelik azaldıkça rakip keskinleşir; her bölge
+  // bir öncekinden güçlüdür. Süre bütçesi derin aramaların yavaş cihazlarda
+  // da tamamlanabilmesi içindir (yetişmezse bir önceki derinlik kullanılır).
   const STAGE_AI = [
-    [1, 160], [1, 90], [2, 120],
-    [2, 80],  [2, 50], [2, 30],
-    [2, 15],  [3, 60], [3, 40],
-    [3, 30],  [3, 20], [3, 12],
-    [3, 8],   [3, 4],  [3, 0],
+    [1, 160, 1200], [1, 90, 1200], [2, 110, 1200],
+    [2, 70, 1400],  [2, 40, 1400], [3, 60, 1500],
+    [3, 35, 1600],  [3, 20, 1600], [4, 40, 1800],
+    [4, 20, 2000],  [4, 10, 2000], [5, 25, 2200],
+    [5, 10, 2500],  [5, 4, 2500],  [6, 0, 3000],
   ];
 
   const OFFSETS = [[-70, 40], [0, -35], [70, 30]];
@@ -28,13 +31,13 @@
   function stage(i) {
     const r = Math.floor(i / 3), s = i % 3;
     const reg = REGIONS[r];
-    const [depth, noise] = STAGE_AI[i];
+    const [depth, noise, time] = STAGE_AI[i];
     return {
       index: i, regionIndex: r, sub: s, region: reg,
       id: 's' + i,
       label: `${r + 1}-${s + 1}`,
       title: `${reg.name} ${s + 1}`,
-      depth, noise,
+      depth, noise, time,
       reward: { gold: 40 + r * 30 + s * 10, potions: s === 2 ? 2 : 1 },
       pos: [reg.center[0] + OFFSETS[s][0], reg.center[1] + OFFSETS[s][1]],
     };

@@ -30,7 +30,7 @@
       { el: '#btnMap', title: 'Haritaya Git', text: 'Arena Seferi haritasını açar. Orada açık olan aşamalardan istediğini seçip oynarsın.' },
       { el: '#arenaBanner', title: 'Arena Seferi', text: '5 bölge, her birinde 3 aşama. Burada büyülü yetenekler açıktır. Kazandıkça altın, iksir ve yeni bölgeler kazanırsın. BAŞLA sıradaki aşamayı açar.' },
       { el: '.hub-card.classic', title: 'Klasik', text: 'Yeteneksiz, saf satranç. Kolay, Orta veya Zor seç ve Oyna\'ya bas. Kazanınca altın verir.' },
-      { el: '#btnPuzzles', title: 'Bulmaca', text: '"N hamlede mat" bulmacaları. Çözdükçe yenileri açılır, ödül kazanırsın.' },
+      { el: '#btnPuzzles', title: 'Bulmaca', text: '3 seviyede 30 "N hamlede mat" bulmacası. Çözdükçe yenileri açılır, her seviye daha zordur ve daha çok ödül verir.' },
       { el: '#btnHeroes', title: 'Kahramanlar', text: 'Ordunun görünümünü seçtiğin yer. Altınla yeni lejyonlar alırsın. Yalnızca görünüş değişir, oyun dengesi değişmez.' },
       { el: '#btnUpgrade', title: 'Yükseltme', text: 'Arena yeteneklerinin bekleme süresini kısaltır. Kullanım hakları her maçta sabittir.' },
       { el: ['.hub-wallet', '#hud .hud-right .res'], group: true, title: 'İksir ve altın', text: '🧪 İksir: Arena\'da her yetenek kullanımı 1 iksir harcar. 🪙 Altın: Kahraman ve yükseltme almak için.' },
@@ -50,7 +50,6 @@
       { el: '#captured', title: 'Alınan taşlar', text: 'Üst satır senin kaybettiklerin, alt satır rakipten aldıkların.' },
       { el: '#moveList', title: 'Hamleler', text: 'Oynanan tüm hamleler satranç gösterimiyle burada listelenir.' },
       { el: '#btnCam', title: 'Ortala', text: 'Tahtayı çevirip kaybolursan bu düğme kamerayı yeniden tahtaya ortalar.' },
-      { el: '#btnUndo', title: 'Geri Al', text: 'Son hamleni ve rakibin cevabını geri alır; maç devam eder. Arena\'da harcanan yetenek ve iksir de geri gelir.' },
       { el: '#btnHome', title: 'Maçtan çık', text: 'Maçtan çıkmak istersen taca bas; sana onay sorulur.' },
     ],
     arena: [

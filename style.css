@@ -537,3 +537,32 @@ body.on-home .hud-right .res { display: none; }
 @keyframes thDot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-4px); } }
 @keyframes thPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,207,90,.6); } 50% { box-shadow: 0 0 0 6px rgba(255,207,90,0); } }
 @media (max-width: 860px) { .thinking { top: 8px; font-size: 13px; padding: 6px 12px 6px 8px; } .th-crown { width: 24px; height: 24px; font-size: 15px; } }
+
+/* ---------- Sefer sekmeleri ve Sihir Diyarı ---------- */
+.map-tabs { display: flex; gap: 6px; background: rgba(10, 12, 26, .55); border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 4px; }
+.map-tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700; font-size: 14px; padding: 8px 16px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
+.map-tab:hover:not(:disabled) { color: #fff; }
+.map-tab.on { background: linear-gradient(180deg, #ffd56a, #e0a93a); color: #2a1d05; }
+.map-tab.magic.on { background: linear-gradient(180deg, #d59bff, #8d4dff); color: #fff; box-shadow: 0 0 18px rgba(176,122,255,.55); }
+.map-tab:disabled { opacity: .5; cursor: not-allowed; }
+.map-path.magic { stroke: rgba(214, 170, 255, .3); }
+.world-map.magic .node-halo { animation-duration: 1.6s; }
+.map-star { animation: mapTwinkle 3s ease-in-out infinite alternate; }
+.map-star:nth-of-type(3n) { animation-delay: -1s; } .map-star:nth-of-type(3n+1) { animation-delay: -2s; }
+@keyframes mapTwinkle { from { opacity: .15; } to { opacity: .8; } }
+.result .new-camp { background: linear-gradient(135deg, rgba(141,77,255,.25), rgba(255,106,213,.18)); border: 1px solid rgba(214,170,255,.45); border-radius: 12px; padding: 10px 12px; }
+@media (max-width: 560px) { .map-tab { padding: 7px 10px; font-size: 13px; } }
+
+/* ---------- Rakip büyüleri ---------- */
+.toast.enemy { border-color: rgba(214,140,255,.7); background: linear-gradient(135deg, #2a1750, #1d2246); box-shadow: 0 0 22px rgba(176,122,255,.35); }
+.enemy-magic { background: linear-gradient(135deg, rgba(141,77,255,.16), rgba(255,106,213,.08)); border: 1px solid rgba(214,170,255,.3); border-radius: 12px; padding: 8px 10px; }
+.enemy-magic h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; color: #d9b8ff; }
+.em-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.em { position: relative; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 8px; border-radius: 999px; background: rgba(10,8,26,.55); border: 1px solid rgba(214,170,255,.25); }
+.em b { color: #ffd56a; margin-left: 2px; }
+.em.spent { opacity: .4; filter: grayscale(.8); }
+.em .cd { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; border-radius: 8px; background: #8d4dff; color: #fff; font-size: 10px; display: grid; place-items: center; font-weight: 700; }
+@media (max-width: 700px) {
+  .world-map.magic:not(.has-art) { display: block; overflow-x: auto; overflow-y: hidden; width: 100%; flex: none; min-height: 0; margin: auto 0; border-radius: 18px; }
+  .world-map.magic:not(.has-art) .world-svg { display: block; width: 780px; height: auto; max-height: none; }
+}

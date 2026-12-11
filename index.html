@@ -101,9 +101,10 @@
     <section id="screen-map" class="screen" aria-label="Dünya haritası">
       <div class="map-toolbar">
         <button class="btn ghost" data-go="home">← Ana Menü</button>
+        <div class="map-tabs" id="mapTabs" role="tablist" aria-label="Seferler"></div>
       </div>
       <div id="worldMap" class="world-map"></div>
-      <p class="map-hint">Açık bir aşamaya dokun. Her bölge arenanın zeminini, ışığını ve atmosferini değiştirir.</p>
+      <p class="map-hint" id="mapHint">Açık bir aşamaya dokun. Her bölge arenanın zeminini, ışığını ve atmosferini değiştirir.</p>
     </section>
 
     <!-- =========================== OYUN =========================== -->
@@ -132,6 +133,7 @@
         </div>
 
         <div id="abilityBar" class="ability-bar hidden" aria-label="Yetenekler"></div>
+        <div id="enemyMagic" class="enemy-magic hidden" aria-label="Rakip büyüleri"></div>
         <div id="picker" class="picker hidden"></div>
 
         <div id="puzzleBar" class="puzzle-bar hidden">

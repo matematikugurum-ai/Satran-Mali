@@ -50,6 +50,7 @@
         case 'hit': this.noise(0.08, 0.25, 3000, 'highpass'); this.tone(160, 0.1, 'sawtooth', 0.08, 90); break;
         case 'capture': this.noise(0.4, 0.35, 700); this.tone(110, 0.35, 'sine', 0.2, 40); break;
         case 'shield': [1300, 1700, 2200].forEach((f, i) => this.tone(f, 0.25, 'sine', 0.07, f * 0.6, i * 0.04)); this.noise(0.3, 0.15, 4000, 'highpass'); break;
+        case 'spell': [392, 494, 622, 784].forEach((f, i) => this.tone(f, 0.3, 'sine', 0.07, f * 1.5, i * 0.06)); this.noise(0.4, 0.08, 2500, 'highpass'); break;
         case 'ability': [523, 659, 784].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.09, null, i * 0.07)); break;
         case 'seal': this.tone(320, 0.4, 'square', 0.05, 140); this.tone(480, 0.3, 'sine', 0.06, 200, 0.05); break;
         case 'spawn': this.tone(200, 0.6, 'sawtooth', 0.05, 820); this.noise(0.5, 0.1, 1500); break;
@@ -70,7 +71,7 @@
     t.textContent = msg;
     t.className = 'toast show ' + kind;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (t.className = 'toast'), 2600);
+    toastTimer = setTimeout(() => (t.className = 'toast'), kind === 'enemy' ? 3800 : 2600);
   }
   function openModal(html, onMount, opts = {}) {
     if (AC.Showcase) AC.Showcase.stop();
@@ -82,10 +83,38 @@
   function closeModal() { $('#modal').classList.add('hidden'); if (AC.Showcase) AC.Showcase.stop(); }
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  /* ---------- harita: sefer sekmeleri ---------- */
+  let mapCamp = null; // oyuncunun seçtiği sefer (null: ilerlemeye göre otomatik)
+  function renderMap() {
+    if (mapCamp !== null && !WorldMap.campaignUnlocked(mapCamp)) mapCamp = null;
+    const camp = mapCamp ?? WorldMap.campaignOf(State.profile.campaign.unlocked);
+    const tabs = $('#mapTabs');
+    if (tabs) {
+      tabs.innerHTML = '';
+      WorldMap.CAMPAIGNS.forEach((c) => {
+        const open = WorldMap.campaignUnlocked(c.id);
+        const b = document.createElement('button');
+        b.className = 'map-tab' + (c.id === camp ? ' on' : '') + (c.id === 1 ? ' magic' : '');
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', c.id === camp ? 'true' : 'false');
+        b.disabled = !open;
+        b.textContent = (open ? '' : '🔒 ') + c.tab;
+        b.title = open ? c.name : `${c.name} — Donmuş Kale'yi fethedince açılır`;
+        b.onclick = () => { if (camp === c.id) return; mapCamp = c.id; Audio.play('click'); renderMap(); };
+        tabs.appendChild(b);
+      });
+    }
+    const hint = $('#mapHint');
+    if (hint) hint.textContent = camp === 1
+      ? 'Sihir Diyarı: her bölgenin rakibi kendi imza büyüsünü kullanır. Maç başında hangi büyünün geleceği söylenir.'
+      : 'Açık bir aşamaya dokun. Her bölge arenanın zeminini, ışığını ve atmosferini değiştirir.';
+    WorldMap.render($('#worldMap'), (st) => { Audio.play('click'); startArena(st.index); }, camp);
+  }
+
   function showScreen(name) {
     $$('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
     State.setSession({ screen: name }, 'screen');
-    if (name === 'map') WorldMap.render($('#worldMap'), (st) => { Audio.play('click'); startArena(st.index); });
+    if (name === 'map') renderMap();
     if (name === 'game') requestAnimationFrame(() => AC.Scene.resize());
     document.body.classList.toggle('on-splash', name === 'splash');
     document.body.classList.toggle('on-home', name === 'home');
@@ -96,7 +125,7 @@
   }
   function tourNames() {
     const scr = State.session.screen;
-    if (scr === 'game') return ['game', G.mode === 'arena' ? 'arena' : G.mode === 'puzzle' ? 'puzzle' : null].filter(Boolean);
+    if (scr === 'game') return ['game', G.mode === 'arena' ? 'arena' : G.mode === 'puzzle' ? 'puzzle' : null, G.M && G.M.enemy ? 'magic' : null].filter(Boolean);
     return scr === 'home' || scr === 'map' ? [scr] : [];
   }
 
@@ -229,10 +258,11 @@
 
   function playerFilter() { return isArena() ? Abilities.playerFilter(G.M) : null; }
 
-  function beginMatch({ mode, fen, theme, sub = 0, title, ai }) {
+  function beginMatch({ mode, fen, theme, sub = 0, title, ai, enemySpells = null }) {
     G.token++;
     G.mode = mode; G.over = false; G.busy = false; G.selected = null; G.legal = [];
     G.M = mode === 'arena' ? Abilities.createMatchState() : null;
+    if (G.M && enemySpells) G.M.enemy = Abilities.createEnemyState(enemySpells, sub);
     G.captured = G.M ? G.M.captured : { w: [], b: [] };
     G.ai = ai || G.ai;
     Engine.newGame(fen);
@@ -260,9 +290,14 @@
   }
   function startArena(index) {
     const st = WorldMap.stage(index);
+    mapCamp = st.camp; // haritaya dönünce bu seferin sekmesi açık olsun
     State.setSession({ mode: 'arena', stageIndex: index, puzzleId: null });
-    beginMatch({ mode: 'arena', theme: st.region.id, sub: st.sub, title: `${st.title} — ${st.region.enemy}`, ai: { depth: st.depth, noise: st.noise, time: st.time } });
-    toast(`${st.region.name}: ${st.region.tr}. Yetenekler aktif!`);
+    const spells = st.region.spell.length ? st.region.spell : null;
+    beginMatch({ mode: 'arena', theme: st.region.id, sub: st.sub, title: `${st.title} — ${st.region.enemy}`, ai: { depth: st.depth, noise: st.noise, time: st.time }, enemySpells: spells });
+    if (spells) {
+      const list = spells.map((id) => `${SPELL_INFO[id].icon} ${SPELL_INFO[id].name}`).join(', ');
+      toast(`✨ ${st.region.tr}: ${st.region.enemy} büyü kullanacak → ${list}`, 'enemy');
+    } else toast(`${st.region.name}: ${st.region.tr}. Yetenekler aktif!`);
   }
   function startPuzzle(id) {
     const pz = Puzzles.byId(id);
@@ -312,7 +347,7 @@
   }
   const abilityCtx = () => ({ mode: G.mode, playerTurn: !G.over && !G.busy && Engine.turn() === playerColor && G.M.pendingDouble !== 2, playerColor });
 
-  function refreshPanel() { renderAbilities(); renderCaptured(); renderMoves(); }
+  function refreshPanel() { renderAbilities(); renderEnemyMagic(); renderCaptured(); renderMoves(); }
 
   /* ============================ Tur akışı ================================ */
   function setCheckHighlight() {
@@ -410,6 +445,25 @@
     if (doubleFirst) Abilities.consume(M, 'double');
 
     const tok = G.token;
+    const eShield = M ? Abilities.isShieldedCapture(M, m) : null;
+    if (eShield && eShield.color === aiColor) {
+      if (!Engine.inCheck()) {
+        // Rakibin Kristal Zırhı: saldırın engellenir, turun yanar
+        const attacker = Engine.pieceAt(m.from);
+        await AC.Scene.animateShieldBlock(attacker.id, m.from, eShield.id);
+        if (tok !== G.token || G.over) return;
+        delete M.shields[eShield.id];
+        if (M.pendingDouble) { M.pendingDouble = 0; M.targeting = null; }
+        Engine.passTurn();
+        toast(`💠 ${enemyName()}: zırh ${NAMES[eShield.type]} taşını korudu! Turun yandı.`, 'enemy');
+        refreshPanel();
+        if (checkEnd()) return;
+        aiTurn();
+        return;
+      }
+      delete M.shields[eShield.id]; AC.Scene.setShield(eShield.id, false);
+      toast('Rakibin zırhı kraliyet baskısına dayanamadı (şah altındaydın).');
+    }
     const before = G.mode === 'puzzle' ? { snap: Engine.snapshot(), captured: JSON.parse(JSON.stringify(G.captured)) } : null;
     const ev = Engine.applyMove(m);
     if (!ev) { G.busy = false; return; }
@@ -458,26 +512,68 @@
     await AC.Scene.wait(280);
     if (!alive()) return;
     const M = G.M;
-    const filter = isArena() ? Abilities.aiFilter(M) : null;
-    if (isArena() && Engine.legalMoves(filter).length === 0 && Engine.rawMoveCount() > 0) shatterSeals();
+    const E = M && M.enemy;
+    if (isArena() && Engine.legalMoves(Abilities.aiFilter(M)).length === 0 && Engine.rawMoveCount() > 0) shatterSeals();
+    showThinking(true);
+    let spell = null;
+    if (E) {
+      Abilities.onEnemyTurnStart(E);
+      spell = await enemyCast();
+      if (!alive()) { showThinking(false); return; }
+      refreshPanel();
+    }
+    if (spell === 'double') {
+      // Çift Hamle: ilk hamle taş almaz ve şah çekmez, ikincisi şah çekmez
+      if (!(await aiMove(quietRoot(true)))) return;
+      Engine.passTurn();
+      AC.Scene.setSeals(M.seals);
+      if (Engine.legalMoves(Abilities.aiFilter(M)).length === 0 && Engine.rawMoveCount() > 0) shatterSeals();
+      setStatus('⚡ Rakip ikinci hamlesini yapıyor…', 'warn');
+      showThinking(true);
+      await AC.Scene.wait(250);
+      if (!alive()) { showThinking(false); return; }
+      if (!(await aiMove(quietRoot(false)))) return;
+    } else if (!(await aiMove(null))) return;
+    if (checkEnd()) return;
+    startPlayerTurn();
+  }
+
+  /** Çift Hamle kök filtresi: şah çekmeyen (ve istenirse taş almayan) hamleler */
+  function quietRoot(noCapture) {
+    return (moves, game) => moves.filter((m) => {
+      if (noCapture && m.captured) return false;
+      game.move(m);
+      const chk = Engine.util.api.inCheck(game);
+      game.undo();
+      return !chk;
+    });
+  }
+
+  /** AI'nin tek hamlesi (kalkan engeli dahil). Maç değiştiyse false döner. */
+  async function aiMove(extraRoot) {
+    const tok = G.token;
+    const M = G.M;
+    const baseRoot = isArena() ? Abilities.aiRootFilter(M) : null;
+    const rootFilter = extraRoot ? (ms, g) => { const r = baseRoot ? baseRoot(ms, g) : ms; const f = extraRoot(r, g); return f.length ? f : r; } : baseRoot;
     showThinking(true);
     const best = (await Engine.bestMovesAsync({
       depth: G.ai.depth, noise: G.ai.noise, count: 1, timeLimit: G.ai.time,
       filter: isArena() ? Abilities.aiFilter(M) : null,
       blocked: isArena() ? M.seals.map((x) => x.sq) : null,
-      rootFilter: isArena() ? Abilities.aiRootFilter(M) : null,
+      rootFilter,
     }))[0];
     showThinking(false);
-    if (!alive()) return;
-    if (!best) { checkEnd(); return; }
+    const alive = () => tok === G.token && !G.over && Engine.turn() === aiColor;
+    if (!alive()) return false;
+    if (!best) { checkEnd(); return false; }
     const mv = best.move;
 
     const shielded = isArena() ? Abilities.isShieldedCapture(M, mv) : null;
-    if (shielded && !Engine.inCheck()) {
+    if (shielded && shielded.color === playerColor && !Engine.inCheck()) {
       // Kristal Zırh: saldırı engellenir, hamle uygulanmaz, sıra oyuncuya geçer
       const attacker = Engine.pieceAt(mv.from);
       await AC.Scene.animateShieldBlock(attacker.id, mv.from, shielded.id);
-      if (!alive()) return;
+      if (!alive()) return false;
       delete M.shields[shielded.id];
       Engine.passTurn();
       toast(`💠 Kristal Zırh ${NAMES[shielded.type]} taşını korudu! Rakibin turu yandı.`, 'ok');
@@ -488,10 +584,120 @@
       AC.Scene.setLastMove(ev.move.from, ev.move.to);
       AC.Scene.setCheck(null);
       await AC.Scene.animateMove(ev);
-      if (tok !== G.token || G.over) return;
+      if (tok !== G.token || G.over) return false;
     }
-    if (checkEnd()) return;
-    startPlayerTurn();
+    return true;
+  }
+
+  /* ======================= Rakip büyüleri (Sihir Diyarı) ======================= */
+  const SPELL_INFO = {
+    shield: { icon: '💠', name: 'Kristal Zırh' },
+    seal: { icon: '🔒', name: 'Kare Mührü' },
+    double: { icon: '⚡', name: 'Çift Hamle' },
+    rebirth: { icon: '🔥', name: 'Yeniden Doğuş' },
+  };
+  const enemyName = () => WorldMap.stage(State.session.stageIndex).region.enemy;
+  const VAL = Engine.util.VALUES;
+
+  /** Oyuncunun şu an sırası olsaydı oynayacağı en güçlü hamle (rakibin "sezgisi") */
+  async function playerThreat() {
+    if (Engine.inCheck()) return null; // sıra çevrilirse geçersiz konum olur
+    const parts = Engine.fen().split(' ');
+    parts[1] = playerColor; parts[3] = '-';
+    const res = await Engine.bestMovesAsync({
+      fen: parts.join(' '), depth: 2, count: 1, timeLimit: 450,
+      filter: Abilities.aiFilter(G.M), blocked: G.M.seals.map((x) => x.sq),
+    });
+    return res[0] || null;
+  }
+
+  /** Bu AI turunda büyü seçer ve uygular. Dönüş: yapılan büyü ya da null */
+  async function enemyCast() {
+    const M = G.M, E = M.enemy;
+    const ready = (id) => Abilities.enemyReady(E, id);
+    if (!['shield', 'seal', 'double', 'rebirth'].some(ready)) return null;
+    const tok = G.token;
+
+    let threat = null;
+    if (ready('shield') || ready('seal')) {
+      threat = await playerThreat();
+      if (tok !== G.token || G.over) return null;
+    }
+    const tm = threat && threat.move;
+    const capSq = tm && tm.captured ? (tm.flags.includes('e') ? tm.to[0] + tm.from[1] : tm.to) : null;
+    const victim = capSq ? Engine.pieceAt(capSq) : null;
+    const bigThreat = victim && victim.color === aiColor && VAL[victim.type] >= 300 && !M.shields[victim.id];
+    const checkThreat = tm && /[+#]/.test(tm.san);
+
+    // Öncelik: kalkan > yeniden doğuş > mühür > çift hamle
+    if (ready('shield') && bigThreat) {
+      Abilities.enemyConsume(E, 'shield');
+      M.shields[victim.id] = true;
+      AC.Scene.setShield(victim.id, true);
+      Audio.play('shield');
+      castToast('shield', `${NAMES[victim.type]} (${capSq}) kristal zırhla korundu`);
+      await AC.Scene.wait(450);
+      return 'shield';
+    }
+    if (ready('rebirth')) {
+      const sealed = new Set(M.seals.map((x) => x.sq));
+      const cands = Abilities.rebirthCandidates(M, aiColor).filter((p) => !sealed.has(p.home)).sort((a, b) => VAL[b.type] - VAL[a.type]);
+      if (cands.length && (VAL[cands[0].type] >= 300 || Math.random() < 0.4)) {
+        for (const p of cands) {
+          if (!Engine.placePiece(p, p.home)) continue;
+          Abilities.enemyConsume(E, 'rebirth');
+          M.captured.b = M.captured.b.filter((x) => x.id !== p.id);
+          Audio.play('spawn');
+          castToast('rebirth', `${NAMES[p.type]} ${p.home} karesinde yeniden doğdu`);
+          await AC.Scene.spawnPiece({ ...p, sq: p.home });
+          return 'rebirth';
+        }
+      }
+    }
+    if (ready('seal') && tm && (bigThreat || checkThreat || (threat.score > 150))) {
+      const sealed = new Set(M.seals.map((x) => x.sq));
+      const path = Engine.util.pathSquares(tm).filter((sq) => !Engine.pieceAt(sq) && !sealed.has(sq));
+      if (path.length) {
+        const sq = path[path.length - 1]; // hedefe en yakın boş kare
+        Abilities.enemyConsume(E, 'seal');
+        M.seals.push({ sq, turns: Abilities.ENEMY.seal.duration });
+        AC.Scene.setSeals(M.seals);
+        Audio.play('seal');
+        castToast('seal', `${sq} karesi mühürlendi (3 tur)`);
+        await AC.Scene.wait(350);
+        return 'seal';
+      }
+    }
+    if (ready('double') && E.turn >= Abilities.ENEMY.double.minTurn && !Engine.inCheck() && Math.random() < Abilities.ENEMY.double.chance) {
+      const quiet = Engine.legalMoves(Abilities.aiFilter(M));
+      if (quietRoot(true)(quiet, Engine.game).length) {
+        Abilities.enemyConsume(E, 'double');
+        Audio.play('spell');
+        castToast('double', 'art arda iki hamle yapacak');
+        return 'double';
+      }
+    }
+    return null;
+  }
+
+  function castToast(id, txt) {
+    const i = SPELL_INFO[id];
+    toast(`${i.icon} ${enemyName()} — ${i.name}: ${txt}!`, 'enemy');
+    G.M.enemy.log.push(id);
+  }
+
+  /** Panelde rakibin büyüleri ve kalan hakları */
+  function renderEnemyMagic() {
+    const box = $('#enemyMagic');
+    if (!box) return;
+    const E = G.M && G.M.enemy;
+    box.classList.toggle('hidden', !E);
+    if (!E) return;
+    box.innerHTML = `<h3>✨ Rakip büyüleri</h3><div class="em-row">` + E.spells.map((id) => {
+      const i = SPELL_INFO[id];
+      const cd = E.cd[id] > 0 ? `<span class="cd">${E.cd[id]}</span>` : '';
+      return `<span class="em ${E.uses[id] ? '' : 'spent'}" title="${i.name}: ${E.uses[id]} hak${E.cd[id] ? ` · bekleme ${E.cd[id]}` : ''}"><span class="ic">${i.icon}</span>${i.name}<b>${E.uses[id]}</b>${cd}</span>`;
+    }).join('') + '</div>';
   }
 
   function checkEnd() {
@@ -519,11 +725,16 @@
         reward = firstTime ? st.reward : { gold: Math.round(st.reward.gold / 4), potions: 0 };
         State.update((p) => {
           p.campaign.completed[st.id] = true;
-          p.campaign.unlocked = Math.max(p.campaign.unlocked, Math.min(14, st.index + 1));
+          p.campaign.unlocked = Math.max(p.campaign.unlocked, Math.min(WorldMap.LAST, st.index + 1));
           p.gold += reward.gold; p.potions += reward.potions;
         }, 'reward');
-        if (firstTime && st.index < 14 && st.sub === 2) extra = `<p>Yeni bölge açıldı: <b>${esc(WorldMap.stage(st.index + 1).region.name)}</b></p>`;
-        if (firstTime && st.index === 14) extra = '<p>👑 Donmuş Kale düştü! Seferi tamamladın.</p>';
+        const nx = st.index < WorldMap.LAST ? WorldMap.stage(st.index + 1) : null;
+        if (firstTime && nx && st.sub === 2 && nx.camp === st.camp) extra = `<p>Yeni bölge açıldı: <b>${esc(nx.region.name)}</b></p>`;
+        if (firstTime && nx && nx.camp !== st.camp) {
+          extra = '<p>👑 Donmuş Kale düştü! İlk seferi tamamladın.</p><p class="new-camp">✨ Yeni harita açıldı: <b>Sihir Diyarı</b><br><small>Buradaki rakipler de büyü kullanıyor!</small></p>';
+          mapCamp = null; // harita yeni sefere geçsin
+        }
+        if (firstTime && !nx) extra = '<p>🌟 Başbüyücü Azrakel yenildi! Sihir Diyarı seferini de tamamladın.</p>';
       } else if (s.mode === 'classic') {
         reward = { gold: 10 * s.difficulty, potions: 0 };
         State.addReward(reward.gold, 0);
@@ -535,7 +746,7 @@
     const icon = outcome === 'win' ? '🏆' : outcome === 'loss' ? '💀' : '🤝';
     const title = outcome === 'win' ? 'Zafer!' : outcome === 'loss' ? 'Yenilgi' : 'Berabere';
     const howTxt = { checkmate: 'Şah mat', stalemate: 'Pat', draw: 'Beraberlik kuralı', resign: 'Teslim' }[how] || '';
-    const next = s.mode === 'arena' && outcome === 'win' && s.stageIndex < 14;
+    const next = s.mode === 'arena' && outcome === 'win' && s.stageIndex < WorldMap.LAST;
     openModal(`<div class="result">
         <div class="big">${icon}</div><h2>${title}</h2><p class="sub">${howTxt}</p>
         ${reward ? `<div class="reward">+${reward.gold} 🪙 ${reward.potions ? ` · +${reward.potions} 🧪` : ''}</div>` : ''}
@@ -913,7 +1124,7 @@
       const res = State.importJSON(String(r.result));
       if (!res.ok) { toast('Yükleme başarısız: ' + res.error, 'err'); Audio.play('error'); return; }
       applyHeroes();
-      if (State.session.screen === 'map') WorldMap.render($('#worldMap'), (st) => startArena(st.index));
+      if (State.session.screen === 'map') renderMap();
       toast(res.warnings.length ? `Yüklendi (${res.warnings.length} alan onarıldı).` : 'Yedek başarıyla yüklendi.', 'ok');
       if (res.warnings.length) console.warn('Yedek uyarıları:', res.warnings);
       Audio.play('coin');
@@ -980,6 +1191,6 @@
     showScreen('splash');
   }
 
-  AC.App = { G, startClassic, startArena, startPuzzle, toast, onSquare, useAbility };
+  AC.App = { G, startClassic, startArena, startPuzzle, toast, onSquare, useAbility, showScreen, renderMap };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

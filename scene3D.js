@@ -19,6 +19,12 @@
     molten:     { bg: 0x1a0705, fog: 0x2a0b06, fogD: 0.05, sky: 0xff8a5a, gnd: 0x200805, hemi: 0.55, dir: 0xffb08a, dirI: 0.9, light: 0x6a5149, dark: 0x2c1c18, border: 0x3a0f08, ground: 0x160604, particles: { type: 'ember', color: 0xff7a2a, count: 160 }, props: 'molten' },
     everwinter: { bg: 0xbfd4e6, fog: 0xcfe0ee, fogD: 0.045, sky: 0xffffff, gnd: 0x9db4c8, hemi: 0.9, dir: 0xeaf6ff, dirI: 1.0, light: 0xcfdeea, dark: 0x6f8ca6, border: 0x5a7690, ground: 0xe6eef5, particles: { type: 'snow', color: 0xffffff, count: 260 }, props: 'winter' },
     stronghold: { bg: 0x0c1430, fog: 0x101a3c, fogD: 0.05, sky: 0x9fc4ff, gnd: 0x0d1330, hemi: 0.6, dir: 0xc9dcff, dirI: 1.0, light: 0xb7d2ea, dark: 0x2e4c6c, border: 0x18234a, ground: 0x1a2650, particles: { type: 'snow', color: 0xcfe6ff, count: 200 }, props: 'stronghold' },
+    // ---- Sihir Diyarı ----
+    crystal:    { bg: 0x071a26, fog: 0x0a2232, fogD: 0.045, sky: 0x9ff0ff, gnd: 0x071820, hemi: 0.6, dir: 0xc8f6ff, dirI: 1.0, light: 0xb8e6ef, dark: 0x2f6478, border: 0x0f3344, ground: 0x0b2028, particles: { type: 'firefly', color: 0x7ff0ff, count: 110 }, props: 'crystalCave' },
+    isles:      { bg: 0x9ad6e8, fog: 0xb6e2ee, fogD: 0.03, sky: 0xffffff, gnd: 0x6aa8a0, hemi: 0.95, dir: 0xfff6dc, dirI: 1.2, light: 0xd8ecd2, dark: 0x5e8c7a, border: 0x3d6656, ground: 0x4f8a62, particles: { type: 'dust', color: 0xffffff, count: 120 }, props: 'isles' },
+    academy:    { bg: 0x1c1430, fog: 0x241a3c, fogD: 0.04, sky: 0xffe2a6, gnd: 0x221832, hemi: 0.65, dir: 0xffe6b8, dirI: 1.1, light: 0xe8dcc0, dark: 0x5a4470, border: 0x3a2a14, ground: 0x2a1f3a, particles: { type: 'firefly', color: 0xffd36a, count: 100 }, props: 'academy' },
+    shadow:     { bg: 0x08050f, fog: 0x120a20, fogD: 0.055, sky: 0xb07aff, gnd: 0x0a0612, hemi: 0.45, dir: 0xc9a8ff, dirI: 0.85, light: 0x8a7aa0, dark: 0x2a1c3a, border: 0x1a0f2a, ground: 0x0e0818, particles: { type: 'ember', color: 0xb07aff, count: 150 }, props: 'shadowRealm' },
+    archmage:   { bg: 0x1a0620, fog: 0x260a30, fogD: 0.045, sky: 0xffb3ee, gnd: 0x1a0820, hemi: 0.6, dir: 0xffd0f4, dirI: 1.05, light: 0xe6c8e8, dark: 0x5a2a68, border: 0x3a0f40, ground: 0x200a28, particles: { type: 'firefly', color: 0xff8ae0, count: 140 }, props: 'spire' },
   };
 
   const HEROES = {
@@ -322,6 +328,86 @@
         const c = mesh(new THREE.ConeGeometry(0.18 * s, 1.4 * s, 5), std(0xc9b8ff, { em: 0x6a5aff, ei: 0.6, flat: true }), x, 0.7 * s, z, g);
         c.rotation.z = (s - 1) * 0.4;
       }
+    },
+    /* ---------------- Sihir Diyarı ---------------- */
+    crystalCave(g, sub) {
+      const cols = [0x5fe3ff, 0x9a7bff, 0x7af0c4];
+      for (const [x, z, s, r] of ringPositions(16 + sub * 5, 7.4, 14, 53)) {
+        const col = cols[Math.floor(r * 3)];
+        const c = mesh(new THREE.ConeGeometry(0.35 * s, 2.6 * s, 6), std(col, { em: col, ei: 0.55, tr: true, op: 0.85, flat: true, r: 0.1 }), x, 1.3 * s, z, g);
+        c.rotation.z = (r - 0.5) * 0.5; c.rotation.x = (s - 1) * 0.3;
+      }
+      for (const [x, z, s] of ringPositions(7 + sub * 2, 6.8, 9, 59)) {
+        const c = mesh(new THREE.OctahedronGeometry(0.3 * s), std(0xbff8ff, { em: 0x5fe3ff, ei: 0.8, tr: true, op: 0.9, flat: true }), x, 1.6 + s, z, g);
+        c.userData.float = s; c.userData.spin = 0.6;
+      }
+      for (const [x, z] of ringPositions(3, 8, 8, 61)) {
+        const pl = new THREE.PointLight(0x5fe3ff, 1.1, 10); pl.position.set(x, 1.2, z);
+        pl.userData.flicker = Math.random() * 10; g.add(pl); flickers.push(pl);
+      }
+    },
+    isles(g, sub) {
+      const grass = std(0x5aa86a, { flat: true }), rock = std(0x6d5a72, { flat: true });
+      for (const [x, z, s, r] of ringPositions(7 + sub * 2, 9, 15, 67)) {
+        const isle = new THREE.Group();
+        mesh(new THREE.CylinderGeometry(1.3 * s, 1.2 * s, 0.35, 9), grass, 0, 0, 0, isle);
+        mesh(new THREE.ConeGeometry(1.2 * s, 2 * s, 9), rock, 0, -1.15 * s, 0, isle).rotation.x = Math.PI;
+        if (r > 0.4) isle.add(pine(0.3, 0.2, s * 0.8, 0x2e6a4a));
+        isle.position.set(x, 2 + r * 3, z);
+        isle.userData.bob = { base: isle.position.y, ph: r * 6 };
+        g.add(isle);
+      }
+      for (const [x, z, s] of ringPositions(8, 7, 9, 71)) {
+        const cl = mesh(new THREE.SphereGeometry(0.6 * s, 10, 8), std(0xffffff, { tr: true, op: 0.7 }), x, -0.4, z, g);
+        cl.scale.set(1.8, 0.5, 1); cl.receiveShadow = false;
+      }
+    },
+    academy(g, sub) {
+      const stone = std(0x6a5a80, { flat: true }), gold = std(0xffd36a, { em: 0xb8861a, ei: 0.4, m: 0.6, r: 0.3 });
+      for (const [x, z] of ringPositions(8, 8.2, 8.4, 73)) {
+        mesh(new THREE.CylinderGeometry(0.32, 0.38, 3.6, 10), stone, x, 1.8, z, g);
+        mesh(new THREE.TorusGeometry(0.4, 0.06, 6, 16), gold, x, 3.7, z, g).rotation.x = Math.PI / 2;
+        const orb = mesh(new THREE.SphereGeometry(0.22, 12, 10), std(0xfff3c4, { em: 0xffd36a, ei: 1.1 }), x, 4.1, z, g);
+        orb.userData.bob = { base: 4.1, ph: x };
+      }
+      const books = [0x9a2a3a, 0x2a4a9a, 0x2a7a4a, 0x7a4a9a];
+      for (const [x, z, s, r] of ringPositions(10 + sub * 4, 9.5, 13, 79)) {
+        const b = mesh(new THREE.BoxGeometry(0.7 * s, 0.14, 0.5 * s), std(books[Math.floor(r * 4)], { flat: true }), x, 2 + r * 2.5, z, g);
+        b.userData.float = r * 2; b.userData.spin = 0.3 + r * 0.5;
+      }
+      for (let i = 0; i < 2 + sub; i++) {
+        const ring = mesh(new THREE.TorusGeometry(10 + i * 1.6, 0.05, 6, 64), std(0xffd36a, { em: 0xffb43a, ei: 1.0 }), 0, 0.05 + i * 0.02, 0, g);
+        ring.rotation.x = -Math.PI / 2; ring.receiveShadow = false; ring.userData.spinZ = (i % 2 ? -1 : 1) * 0.08;
+      }
+    },
+    shadowRealm(g, sub) {
+      const dark = std(0x1c1028, { flat: true, r: 0.9 });
+      for (const [x, z, s, r] of ringPositions(14 + sub * 4, 8, 15, 83)) {
+        const sp = mesh(new THREE.ConeGeometry(0.5 * s, 4 * s, 5), dark, x, 2 * s, z, g);
+        sp.rotation.z = (r - 0.5) * 0.35;
+      }
+      for (const [x, z, s] of ringPositions(9 + sub * 3, 6.8, 10, 89)) {
+        const w = mesh(new THREE.SphereGeometry(0.16 * s, 10, 8), std(0xd9b8ff, { em: 0xb07aff, ei: 1.2 }), x, 1 + s, z, g);
+        w.userData.bob = { base: 1 + s, ph: x * 3 }; w.receiveShadow = false;
+      }
+      const portal = mesh(new THREE.TorusGeometry(2.2, 0.18, 10, 40), std(0x6a3aaa, { em: 0xb07aff, ei: 0.9 }), 0, 2.6, -11, g);
+      portal.userData.spinZ = 0.4;
+      mesh(new THREE.CircleGeometry(2.05, 32), std(0x120822, { em: 0x3a1a6a, ei: 0.7, tr: true, op: 0.85 }), 0, 2.6, -11.05, g);
+    },
+    spire(g, sub) {
+      const st = std(0x3a1a48, { flat: true }), trim = std(0xff6ad5, { em: 0xff3ac0, ei: 0.7 });
+      for (const [x, z, s] of ringPositions(5 + sub, 9.5, 12, 97)) {
+        mesh(new THREE.CylinderGeometry(0.6, 0.85, 5 * s, 8), st, x, 2.5 * s, z, g);
+        mesh(new THREE.ConeGeometry(0.95, 2, 8), std(0x7a2a8a, { flat: true }), x, 5 * s + 1, z, g);
+        const r = mesh(new THREE.TorusGeometry(1.2, 0.05, 6, 24), trim, x, 3.4 * s, z, g);
+        r.rotation.x = Math.PI / 2; r.userData.spin = 0.9;
+      }
+      for (const [x, z, s] of ringPositions(10 + sub * 3, 6.8, 9.5, 101)) {
+        const c = mesh(new THREE.OctahedronGeometry(0.28 * s), std(0xffb3ee, { em: 0xff6ad5, ei: 0.9, flat: true }), x, 1.6 + s, z, g);
+        c.userData.float = s; c.userData.spin = 1.2;
+      }
+      const rune = mesh(new THREE.RingGeometry(6.4, 6.7, 64), std(0xff6ad5, { em: 0xff3ac0, ei: 1.3 }), 0, 0.03, 0, g);
+      rune.rotation.x = -Math.PI / 2; rune.receiveShadow = false; rune.userData.lava = true; rune.userData.spinZ = 0.1;
     },
   };
 
@@ -769,6 +855,9 @@
       if (o.userData.float) o.position.y = 1.6 + o.userData.float + Math.sin(t + o.userData.float * 5) * 0.2;
       if (o.userData.lava) o.material.emissiveIntensity = 1.2 + Math.sin(t * 2) * 0.3;
       if (o.userData.flag) o.rotation.y = Math.sin(t * 3 + o.position.x) * 0.3;
+      if (o.userData.spin) o.rotation.y += dt * o.userData.spin;
+      if (o.userData.spinZ) o.rotation.z += dt * o.userData.spinZ;
+      if (o.userData.bob) o.position.y = o.userData.bob.base + Math.sin(t * 1.2 + o.userData.bob.ph) * 0.25;
     });
     for (const f of flickers) f.intensity = 1.2 + Math.sin(t * 9 + f.userData.flicker) * 0.25 + Math.sin(t * 23) * 0.1;
     updateParticles(dt, t);

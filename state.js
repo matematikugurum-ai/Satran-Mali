@@ -25,7 +25,7 @@
   const ABILITY_IDS = ['double', 'seal', 'shield', 'rebirth', 'prophecy'];
   const HERO_IDS = ['classic', 'ember', 'frost', 'arcane'];
   const MAX_UPGRADE = 2;
-  const MAX_STAGE_INDEX = 14; // 5 bölge × 3 aşama
+  const MAX_STAGE_INDEX = 29; // 2 sefer × 5 bölge × 3 aşama
 
   function defaultProfile() {
     return {

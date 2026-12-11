@@ -153,8 +153,33 @@
     return M.captured[color].filter((p) => p.type !== 'q' && p.type !== 'k' && !AC.Engine.pieceAt(p.home));
   }
 
+  /* ------------------- Rakip büyüleri (Sihir Diyarı) ------------------- */
+  // Rakip iksir harcamaz; her büyünün maç başına hakkı ve AI turu cinsinden
+  // beklemesi vardır. Bir AI turunda en fazla bir büyü yapılır.
+  const ENEMY = {
+    shield:  { uses: 2, cooldown: 3 },
+    seal:    { uses: 2, cooldown: 3, duration: 3 },
+    double:  { uses: 1, cooldown: 0, minTurn: 5, chance: 0.35 },
+    rebirth: { uses: 1, cooldown: 5 },
+  };
+  /** Bölgenin büyü listesiyle rakip durumu. sub: bölgedeki aşama (0..2) */
+  function createEnemyState(spells, sub) {
+    if (!spells || !spells.length) return null;
+    const uses = {}, cd = {};
+    for (const id of spells) { uses[id] = Math.max(1, ENEMY[id].uses - (sub === 0 ? 1 : 0)); cd[id] = 0; }
+    return { spells: spells.slice(), uses, cd, turn: 0, log: [] };
+  }
+  /** AI turu başında: beklemeler azalır */
+  function onEnemyTurnStart(E) {
+    E.turn++;
+    for (const id in E.cd) if (E.cd[id] > 0) E.cd[id]--;
+  }
+  const enemyReady = (E, id) => !!E && E.spells.includes(id) && E.uses[id] > 0 && E.cd[id] === 0;
+  function enemyConsume(E, id) { E.uses[id]--; E.cd[id] = ENEMY[id].cooldown; }
+
   AC.Abilities = {
     DEFS, UPGRADES, config, createMatchState, onPlayerTurnStart, canUse, consume,
     sealFilter, playerFilter, aiFilter, aiRootFilter, isShieldedCapture, rebirthCandidates,
+    ENEMY, createEnemyState, onEnemyTurnStart, enemyReady, enemyConsume,
   };
 })();

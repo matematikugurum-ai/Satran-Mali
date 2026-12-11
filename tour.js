@@ -40,7 +40,8 @@
       { el: '#btnHelp', title: 'Rehber', text: 'Bu turu yeniden görmek istersen ❔ düğmesine bas. Hazırsan Arena Seferi\'ne başla, zafer seni bekliyor!' },
     ],
     map: [
-      { el: '#worldMap', title: 'Arena Seferi haritası', text: 'Bölgeler soldan sağa sıralanır. Karanlık ve kilitli bölgeler, önceki bölgenin son aşamasını kazanınca açılır.' },
+      { el: '#worldMap', title: 'Sefer haritası', text: 'Bölgeler soldan sağa sıralanır. Karanlık ve kilitli bölgeler, önceki bölgenin son aşamasını kazanınca açılır.' },
+      { el: '#mapTabs', title: 'Seferler', text: 'İlk sefer Donmuş Kale ile biter. Onu fethedince ✨ Sihir Diyarı sekmesi açılır: orada rakipler de büyü kullanır. Eski aşamaları her zaman tekrar oynayabilirsin.' },
       { el: ['#worldMap .art-node.current', '#worldMap .node.open'], pad: 14, title: 'Sıradaki aşama', text: 'Nabız atan halka sıradaki aşaman. Dokununca maç başlar. ✓ işaretliler kazandıkların; onları tekrar oynayabilirsin.' },
       { el: '#screen-map [data-go="home"]', title: 'Geri dön', text: 'Ana menüye bu düğmeyle dönersin.' },
     ],
@@ -51,6 +52,10 @@
       { el: '#moveList', title: 'Hamleler', text: 'Oynanan tüm hamleler satranç gösterimiyle burada listelenir.' },
       { el: '#btnCam', title: 'Ortala', text: 'Tahtayı çevirip kaybolursan bu düğme kamerayı yeniden tahtaya ortalar.' },
       { el: '#btnHome', title: 'Maçtan çık', text: 'Maçtan çıkmak istersen taca bas; sana onay sorulur.' },
+    ],
+    magic: [
+      { el: '#enemyMagic', title: '✨ Sihir Diyarı rakipleri', text: 'Bu diyarda rakip de büyü yapar! Kullanabileceği büyüler ve kalan hakları burada görünür; köşedeki sayı bekleme süresidir. Rakip büyü yaptığında mor bir bildirim çıkar.' },
+      { el: '#stage3d', title: 'Rakibin zırhı', text: 'Kalkanlı bir rakip taşını almaya çalışırsan saldırın engellenir ve sıran yanar. Şah altındaysan zırh dayanamaz. Mühürlü kareler iki taraf için de kapalıdır.' },
     ],
     arena: [
       { el: '#abilityBar', title: 'Yetenekler', text: 'Arena\'da her turda en fazla 1 yetenek kullanabilirsin; her biri 1 🧪 iksir harcar. Kartın üstünde kalan hakkın, köşesinde bekleme süresi görünür.' },

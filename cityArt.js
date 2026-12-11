@@ -111,6 +111,102 @@
         { x: 69, y: 24, action: 'upgrade', label: '🔮 Buz Kulesi → Yükseltme' },
       ],
     } },
+    // ---- Sihir Diyarı ----
+    crystal: { fx: 'fireflies', spots: {
+      1: [
+        { x: 52, y: 22, action: 'map', label: '💎 Işıltaş Monoliti → Harita' },
+        { x: 25, y: 30, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 74, y: 40, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+      ],
+      2: [
+        { x: 51, y: 22, action: 'map', label: '💎 Işıltaş Monoliti → Harita' },
+        { x: 25, y: 30, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 76, y: 38, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 66, y: 18, action: 'upgrade', label: '🔮 Kristal Kule → Yükseltme' },
+      ],
+      3: [
+        { x: 50, y: 22, action: 'map', label: '💎 Işıltaş Monoliti → Harita' },
+        { x: 26, y: 34, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 77, y: 38, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 66, y: 14, action: 'upgrade', label: '🔮 Kristal Kule → Yükseltme' },
+      ],
+    } },
+    isles: { fx: 'fireflies', spots: {
+      1: [
+        { x: 52, y: 18, action: 'map', label: '🏛 Gök Sarayı → Harita' },
+        { x: 28, y: 30, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 74, y: 37, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+      ],
+      2: [
+        { x: 51, y: 20, action: 'map', label: '🏛 Gök Sarayı → Harita' },
+        { x: 28, y: 30, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 75, y: 37, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 66, y: 14, action: 'upgrade', label: '🔮 Rüzgâr Kulesi → Yükseltme' },
+      ],
+      3: [
+        { x: 51, y: 20, action: 'map', label: '🏛 Gök Sarayı → Harita' },
+        { x: 27, y: 32, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 76, y: 37, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 67, y: 14, action: 'upgrade', label: '🔮 Rüzgâr Kulesi → Yükseltme' },
+      ],
+    } },
+    academy: { fx: 'fireflies', spots: {
+      1: [
+        { x: 48, y: 20, action: 'map', label: '🔭 Gözlemevi → Harita' },
+        { x: 23, y: 34, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 74, y: 38, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+      ],
+      2: [
+        { x: 51, y: 19, action: 'map', label: '🔭 Gözlemevi → Harita' },
+        { x: 27, y: 30, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 74, y: 38, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 66, y: 14, action: 'upgrade', label: '🔮 Akademi Kulesi → Yükseltme' },
+      ],
+      3: [
+        { x: 50, y: 20, action: 'map', label: '🔭 Gözlemevi → Harita' },
+        { x: 25, y: 32, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 75, y: 38, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 68, y: 14, action: 'upgrade', label: '🔮 Akademi Kulesi → Yükseltme' },
+      ],
+    } },
+    shadow: { fx: 'fireflies', spots: {
+      1: [
+        { x: 51, y: 25, action: 'map', label: '🌑 Gölge Katedrali → Harita' },
+        { x: 28, y: 32, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 76, y: 40, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+      ],
+      2: [
+        { x: 49, y: 22, action: 'map', label: '🌑 Gölge Katedrali → Harita' },
+        { x: 25, y: 32, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 74, y: 38, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 65, y: 20, action: 'upgrade', label: '🔮 Gölge Kulesi → Yükseltme' },
+      ],
+      3: [
+        { x: 50, y: 22, action: 'map', label: '🌑 Gölge Katedrali → Harita' },
+        { x: 24, y: 30, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 75, y: 38, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 64, y: 16, action: 'upgrade', label: '🔮 Gölge Kulesi → Yükseltme' },
+      ],
+    } },
+    archmage: { fx: 'fireflies', spots: {
+      1: [
+        { x: 50, y: 25, action: 'map', label: '✨ Azrakel Kulesi → Harita' },
+        { x: 26, y: 36, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 74, y: 42, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+      ],
+      2: [
+        { x: 50, y: 22, action: 'map', label: '✨ Azrakel Kulesi → Harita' },
+        { x: 27, y: 30, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 74, y: 40, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 65, y: 20, action: 'upgrade', label: '🔮 Rün Kulesi → Yükseltme' },
+      ],
+      3: [
+        { x: 50, y: 22, action: 'map', label: '✨ Azrakel Kulesi → Harita' },
+        { x: 25, y: 30, action: 'heroes', label: '🛡 Kahramanlar Salonu' },
+        { x: 76, y: 38, action: 'puzzles', label: '📜 Kütüphane → Bulmaca' },
+        { x: 68, y: 16, action: 'upgrade', label: '🔮 Rün Kulesi → Yükseltme' },
+      ],
+    } },
   };
   // Kademe 2 ve 3, kendine özel liste yoksa 1'inkini kullanır + Büyü Kulesi
   const TOWER = { action: 'upgrade', label: '🔮 Büyü Kulesi → Yükseltme' };
